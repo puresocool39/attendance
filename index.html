@@ -56,7 +56,7 @@
 <script>
 /* ===== ตั้งค่า: แก้ 2 บรรทัดนี้ ===== */
 const LIFF_ID = '2012921514-7r9e7yzj';
-const API_URL = 'https://script.google.com/macros/s/AKfycbyUm4cDit2lpDIgeIituE5XIVCAA2dMn1Wa2k3SbGC03HaGoy8pBBsESuJoV9tqzSlPEw/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbz9LLQQZorqaqCc_BQHymwnPpZaAHFEZ-SjPOOZTXC_e-MMZmolmBPh185Iv6gabx_a6g/exec';
 /* ================================= */
 
 let ME = null, TAB = 'clock', SELFIE = '';
@@ -72,14 +72,9 @@ async function api(action, data) {
     const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, idToken: liff.getIDToken(), data: data || {} }) });
     const j = await res.json();
     if (!j.ok) {
-      // ลองล็อกอินใหม่ได้ครั้งเดียว กันวนกลับหน้า LINE Login ไม่รู้จบ
-      if ((j.code === 'TOKEN_EXPIRED' || j.code === 'NO_TOKEN') && !sessionStorage.getItem('relogin')) {
-        sessionStorage.setItem('relogin', '1');
-        liff.logout(); liff.login({ redirectUri: location.href.split('?')[0] });
-      }
-      throw new Error(j.error + (j.code === 'TOKEN_EXPIRED' ? '\n(ถ้าขึ้นซ้ำ: ตรวจ Script Property LIFF_CHANNEL_ID ให้ตรงกับ Channel ID ของ LINE Login)' : ''));
+      if (j.code === 'TOKEN_EXPIRED' || j.code === 'NO_TOKEN') { liff.logout(); liff.login({ redirectUri: location.href }); }
+      throw new Error(j.error);
     }
-    sessionStorage.removeItem('relogin');
     return j.data;
   } finally { loading(false); }
 }
