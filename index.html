@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ลงเวลาทำงาน</title>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  :root { --g:#06c755; --ink:#1f2328; --mute:#6b7280; --line:#e5e7eb; --bg:#f6f7f9; --red:#dc2626; --amber:#d97706; --blue:#2563eb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Sukhumvit Set","Noto Sans Thai",sans-serif; background:var(--bg); color:var(--ink); font-size:15px; }
+  header { background:#fff; padding:14px 16px 10px; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  header h1 { font-size:17px; margin:0; }
+  header .sub { color:var(--mute); font-size:13px; margin-top:2px; }
+  nav { display:flex; gap:6px; overflow-x:auto; padding:8px 12px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:58px; z-index:4; }
+  nav button { flex:none; border:1px solid var(--line); background:#fff; border-radius:999px; padding:7px 14px; font-size:14px; color:var(--ink); }
+  nav button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  main { padding:12px; max-width:640px; margin:0 auto; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .card h2 { font-size:15px; margin:0 0 10px; }
+  .row { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .mute { color:var(--mute); font-size:13px; }
+  .big { font-size:28px; font-weight:700; }
+  .btn { display:block; width:100%; border:0; border-radius:10px; padding:14px; font-size:16px; font-weight:600; color:#fff; background:var(--g); margin-top:8px; }
+  .btn.out { background:var(--ink); }
+  .btn.sec { background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:500; }
+  .btn.red { background:var(--red); }
+  .btn.sm { display:inline-block; width:auto; padding:8px 12px; font-size:14px; margin:4px 4px 0 0; }
+  .btn:disabled { opacity:.5; }
+  label { display:block; font-size:13px; color:var(--mute); margin:10px 0 4px; }
+  input, select, textarea { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; font-size:15px; background:#fff; font-family:inherit; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); }
+  .tag { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:#eef2ff; color:var(--blue); }
+  .tag.late, .tag.ขาด { background:#fef2f2; color:var(--red); }
+  .tag.warn { background:#fffbeb; color:var(--amber); }
+  .tag.ok { background:#ecfdf5; color:#047857; }
+  .msg { padding:10px 12px; border-radius:8px; margin-bottom:10px; font-size:14px; white-space:pre-wrap; }
+  .msg.err { background:#fef2f2; color:var(--red); }
+  .msg.ok { background:#ecfdf5; color:#047857; }
+  .selfie { width:120px; height:120px; border-radius:12px; object-fit:cover; background:#eee; display:block; }
+  pre { white-space:pre-wrap; font-family:inherit; font-size:14px; margin:8px 0 0; background:var(--bg); padding:10px; border-radius:8px; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; }
+  .grid div { background:var(--bg); border-radius:8px; padding:8px 4px; }
+  .grid b { display:block; font-size:20px; }
+  .hidden { display:none; }
+  #loading { position:fixed; inset:0; background:rgba(255,255,255,.7); display:flex; align-items:center; justify-content:center; z-index:9; font-size:15px; }
+</style>
+</head>
+<body>
+<header><h1 id="title">ลงเวลาทำงาน</h1><div class="sub" id="subtitle">กำลังเชื่อมต่อ…</div></header>
+<nav id="tabs"></nav>
+<main id="view"></main>
+<div id="loading">กำลังโหลด…</div>
+
+<script>
+/* ===== ตั้งค่า: แก้ 2 บรรทัดนี้ ===== */
+const LIFF_ID = '2012921514-7r9e7yzj';
+const API_URL = 'https://script.google.com/macros/s/AKfycbz9LLQQZorqaqCc_BQHymwnPpZaAHFEZ-SjPOOZTXC_e-MMZmolmBPh185Iv6gabx_a6g/exec';
+/* ================================= */
+
+let ME = null, TAB = 'clock', SELFIE = '';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const baht = (n) => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+const loading = (on) => $('#loading').classList.toggle('hidden', !on);
+
+async function api(action, data) {
+  loading(true);
+  try {
+    const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, idToken: liff.getIDToken(), data: data || {} }) });
+    const j = await res.json();
+    if (!j.ok) {
+      // ลองล็อกอินใหม่ได้ครั้งเดียว กันวนกลับหน้า LINE Login ไม่รู้จบ
+      if ((j.code === 'TOKEN_EXPIRED' || j.code === 'NO_TOKEN') && !sessionStorage.getItem('relogin')) {
+        sessionStorage.setItem('relogin', '1');
+        liff.logout(); liff.login({ redirectUri: location.href.split('?')[0] });
+      }
+      throw new Error(j.error + (j.code === 'TOKEN_EXPIRED' ? '\n(ถ้าขึ้นซ้ำ: ตรวจ Script Property LIFF_CHANNEL_ID ให้ตรงกับ Channel ID ของ LINE Login)' : ''));
+    }
+    sessionStorage.removeItem('relogin');
+    return j.data;
+  } finally { loading(false); }
+}
+
+function msg(el, text, ok) { el.innerHTML = '<div class="msg ' + (ok ? 'ok' : 'err') + '">' + esc(text) + '</div>'; }
+
+async function start() {
+  try {
+    await liff.init({ liffId: LIFF_ID });
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+    await loadMe();
+  } catch (e) {
+    loading(false);
+    $('#view').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>';
+  }
+}
+
+async function loadMe() {
+  ME = await api('me');
+  $('#subtitle').textContent = ME.user.name + (ME.links.filter((l) => l.status === 'active').map((l) => ' · ' + l.companyName).join(''));
+  const tabs = [];
+  const active = ME.links.filter((l) => l.status === 'active');
+  if (active.length) tabs.push(['clock', 'ลงเวลา'], ['history', 'ประวัติ'], ['request', 'คำขอ'], ['slip', 'สลิป']);
+  else tabs.push(['register', 'ผูกบัญชี']);
+  if (ME.managed.length) tabs.push(['approve', 'อนุมัติ'], ['today', 'วันนี้']);
+  if (ME.managed.some((c) => c.admin)) tabs.push(['payroll', 'เงินเดือน']);
+  if (!tabs.find((t) => t[0] === TAB)) TAB = tabs[0][0];
+  $('#tabs').innerHTML = tabs.map((t) => '<button data-t="' + t[0] + '" class="' + (t[0] === TAB ? 'on' : '') + '">' + t[1] + '</button>').join('');
+  $('#tabs').querySelectorAll('button').forEach((b) => b.onclick = () => {
+    TAB = b.dataset.t;
+    $('#tabs').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    render();
+  });
+  render();
+}
+
+function render() {
+  ({ clock: viewClock, history: viewHistory, request: viewRequest, slip: viewSlip, register: viewRegister, approve: viewApprove, today: viewToday, payroll: viewPayroll })[TAB]();
+}
+
+/* ---------- ผูกบัญชี ---------- */
+async function viewRegister() {
+  const pend = ME.links.filter((l) => l.status === 'pending');
+  const list = await api('companies');
+  $('#view').innerHTML = (pend.length ? '<div class="msg ok">ส่งคำขอผูกบัญชีแล้ว (' + pend.map((p) => esc(p.companyName) + ' รหัส ' + esc(p.employeeId)).join(', ') + ') กำลังรอหัวหน้าอนุมัติ</div>' : '') +
+    '<div class="card"><h2>ผูกบัญชี LINE กับรหัสพนักงาน</h2>' +
+    '<label>บริษัท</label><select id="rc">' + list.map((c) => '<option value="' + esc(c.companyId) + '">' + esc(c.name) + '</option>').join('') + '</select>' +
+    '<label>รหัสพนักงาน</label><input id="re" autocomplete="off">' +
+    '<label>เบอร์โทรที่ให้ไว้กับบริษัท</label><input id="rp" inputmode="tel">' +
+    '<div id="rm"></div><button class="btn" id="rb">ส่งคำขอ</button></div>' +
+    '<p class="mute">LINE userId ของคุณ: ' + esc(ME.user.lineUserId) + '</p>';
+  $('#rb').onclick = async () => {
+    try { await api('register', { companyId: $('#rc').value, employeeId: $('#re').value, phone: $('#rp').value }); await loadMe(); }
+    catch (e) { msg($('#rm'), e.message); }
+  };
+}
+
+/* ---------- ลงเวลา ---------- */
+function viewClock() {
+  const active = ME.links.filter((l) => l.status === 'active');
+  $('#view').innerHTML = active.map((l) => {
+    const t = l.today;
+    return '<div class="card"><div class="row"><div><b>' + esc(l.companyName) + '</b><div class="mute">' + esc(l.name || '') + '</div></div>' +
+      (l.shift ? '<span class="tag">' + esc(l.shift.name) + (l.shift.start ? ' ' + esc(l.shift.start) + '–' + esc(l.shift.end) : '') + '</span>' : '') + '</div>' +
+      '<div class="row" style="margin-top:10px"><div><div class="mute">เข้า</div><div class="big">' + esc(t && t.in || '--:--') + '</div></div>' +
+      '<div><div class="mute">ออก</div><div class="big">' + esc(t && t.out || '--:--') + '</div></div>' +
+      '<div>' + (t && t.status ? '<span class="tag ' + (t.status === 'สาย' ? 'late' : 'ok') + '">' + esc(t.status) + '</span>' : '') + '</div></div></div>';
+  }).join('') +
+    '<div class="card">' + (ME.requireSelfie ? '<div class="row"><img id="pv" class="selfie" alt=""><div style="flex:1;padding-left:12px"><label style="margin-top:0">เซลฟี</label>' +
+      '<input type="file" id="cam" accept="image/*" capture="user"></div></div>' : '') +
+    '<div id="cm"></div><button class="btn" id="bin">ลงเวลาเข้างาน</button><button class="btn out" id="bout">ลงเวลาออกงาน</button>' +
+    '<p class="mute" id="gps">ระบบจะอ่านตำแหน่งตอนกดปุ่ม</p></div>';
+  if (ME.requireSelfie) $('#cam').onchange = (e) => readSelfie(e.target.files[0]);
+  $('#bin').onclick = () => doClock('IN');
+  $('#bout').onclick = () => doClock('OUT');
+}
+
+function readSelfie(file) {
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const max = 640, s = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    SELFIE = c.toDataURL('image/jpeg', 0.7);
+    $('#pv').src = SELFIE;
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+function getPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('อุปกรณ์นี้อ่านตำแหน่งไม่ได้'));
+    navigator.geolocation.getCurrentPosition((p) => resolve(p.coords),
+      (e) => reject(new Error(e.code === 1 ? 'ยังไม่ได้อนุญาตให้ LINE เข้าถึงตำแหน่ง กรุณาเปิดสิทธิ์ Location' : 'อ่านตำแหน่งไม่ได้ ลองใหม่อีกครั้ง')),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  });
+}
+
+async function doClock(type, companyId) {
+  const box = $('#cm');
+  try {
+    if (ME.requireSelfie && !SELFIE) throw new Error('กรุณาถ่ายเซลฟีก่อน');
+    $('#gps').textContent = 'กำลังอ่านตำแหน่ง…';
+    const c = await getPosition();
+    $('#gps').textContent = 'ความแม่นยำ GPS ±' + Math.round(c.accuracy) + ' ม.';
+    const r = await api('clock', { type, lat: c.latitude, lng: c.longitude, accuracy: c.accuracy, photo: SELFIE, companyId });
+    if (r.needChoose) {
+      box.innerHTML = '<div class="msg ok">อยู่ในพื้นที่ของหลายบริษัท เลือกบริษัทที่จะลงเวลา</div>' +
+        r.needChoose.map((x) => '<button class="btn sec" data-c="' + esc(x.companyId) + '">' + esc(x.name) + '</button>').join('');
+      box.querySelectorAll('button').forEach((b) => b.onclick = () => doClock(type, b.dataset.c));
+      return;
+    }
+    SELFIE = '';
+    let text = (type === 'IN' ? '✅ เข้างาน ' : '✅ ออกงาน ') + r.time + ' น.\n' + r.companyName + ' · ' + r.location + ' (' + r.distance + ' ม.)';
+    if (r.lateMin) text += '\nสาย ' + r.lateMin + ' นาที';
+    if (type === 'OUT') text += '\nทำงาน ' + (r.workedMin / 60).toFixed(1) + ' ชม.' + (r.otMin ? ' · OT ' + (r.otMin / 60).toFixed(1) + ' ชม. (รออนุมัติ)' : '');
+    await loadMe();
+    msg($('#cm'), text, true);
+  } catch (e) { msg(box, e.message); $('#gps').textContent = ''; }
+}
+
+/* ---------- ประวัติ ---------- */
+async function viewHistory(month) {
+  month = month || today().slice(0, 7);
+  const last = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
+  const r = await api('history', { from: month + '-01', to: month + '-' + String(last).padStart(2, '0') });
+  $('#view').innerHTML = '<div class="card"><label style="margin-top:0">เดือน</label><input type="month" id="hm" value="' + month + '">' +
+    '<div class="grid" style="margin-top:10px"><div><b>' + r.summary.days + '</b>วันทำงาน</div><div><b>' + r.summary.late + '</b>ครั้งที่สาย</div><div><b>' + r.summary.ot + '</b>OT (ชม.)</div></div>' +
+    (r.leave.length ? '<p class="mute">วันลาคงเหลือ: ' + r.leave.map((l) => esc(l.type) + ' ' + l.left + '/' + l.entitled).join(' · ') + '</p>' : '') + '</div>' +
+    '<div class="card"><table><tr><th>วันที่</th><th>เข้า</th><th>ออก</th><th>ชม.</th><th>สถานะ</th></tr>' +
+    r.rows.map((x) => '<tr><td>' + esc(x.date.slice(8)) + '</td><td>' + esc(x.in) + '</td><td>' + esc(x.out) + '</td><td>' + x.workedH + (x.otH ? ' +' + x.otH : '') + '</td><td><span class="tag ' + (x.lateMin ? 'late' : '') + '">' + esc(x.status) + (x.lateMin ? ' ' + x.lateMin + 'น.' : '') + '</span></td></tr>').join('') +
+    '</table>' + (r.rows.length ? '' : '<p class="mute">ไม่มีข้อมูล</p>') + '</div>';
+  $('#hm').onchange = (e) => viewHistory(e.target.value);
+}
+
+/* ---------- คำขอ ---------- */
+async function viewRequest() {
+  const companies = ME.links.filter((l) => l.status === 'active');
+  $('#view').innerHTML = '<div class="card"><h2>ส่งคำขอ</h2>' +
+    (companies.length > 1 ? '<label>บริษัท</label><select id="qc">' + companies.map((c) => '<option value="' + esc(c.companyId) + '">' + esc(c.companyName) + '</option>').join('') + '</select>' : '') +
+    '<label>ประเภท</label><select id="qt"><option value="fix">แก้เวลา / ลืมลงเวลา</option><option value="leave">ลา</option><option value="ot">OT</option><option value="advance">เบิกเงิน</option></select>' +
+    '<div id="qf"></div><label>เหตุผล</label><textarea id="qd" rows="2"></textarea><div id="qm"></div><button class="btn" id="qb">ส่งคำขอ</button></div>' +
+    '<div class="card"><h2>คำขอของฉัน</h2><div id="ql" class="mute">กำลังโหลด…</div></div>';
+  const fields = () => {
+    const t = $('#qt').value, d = today();
+    $('#qf').innerHTML = '<label>' + (t === 'leave' ? 'ตั้งแต่วันที่' : 'วันที่') + '</label><input type="date" id="q1" value="' + d + '">' +
+      (t === 'leave' ? '<label>ถึงวันที่</label><input type="date" id="q2" value="' + d + '"><label>ประเภทการลา</label><select id="ql2"><option>ป่วย</option><option>กิจ</option><option>พักร้อน</option><option>XT</option></select>' : '') +
+      (t === 'fix' ? '<label>เวลาเข้า</label><input type="time" id="qi"><label>เวลาออก</label><input type="time" id="qo">' : '') +
+      (t === 'ot' ? '<label>จำนวนชั่วโมง</label><input type="number" step="0.5" id="qh">' : '') +
+      (t === 'advance' ? '<label>จำนวนเงิน (บาท)</label><input type="number" id="qa">' : '');
+  };
+  $('#qt').onchange = fields; fields();
+  $('#qb').onclick = async () => {
+    const v = (id) => ($(id) ? $(id).value : '');
+    try {
+      await api('createRequest', { companyId: v('#qc'), type: $('#qt').value, date_from: v('#q1'), date_to: v('#q2'), leave_type: v('#ql2'), time_in: v('#qi'), time_out: v('#qo'), hours: v('#qh'), amount: v('#qa'), detail: v('#qd') });
+      msg($('#qm'), 'ส่งคำขอแล้ว รอหัวหน้าอนุมัติ', true); listMine();
+    } catch (e) { msg($('#qm'), e.message); }
+  };
+  listMine();
+}
+async function listMine() {
+  const list = await api('myRequests');
+  const st = { pending: ['รออนุมัติ', 'warn'], approved: ['อนุมัติ', 'ok'], rejected: ['ไม่อนุมัติ', 'late'] };
+  $('#ql').innerHTML = list.length ? '<table>' + list.map((r) => '<tr><td>' + esc(r.typeLabel) + (r.leaveType ? ' ' + esc(r.leaveType) : '') + '<div class="mute">' + esc(r.from) + (r.to !== r.from ? ' – ' + esc(r.to) : '') + '</div></td><td><span class="tag ' + (st[r.status] || [])[1] + '">' + esc((st[r.status] || [r.status])[0]) + '</span></td></tr>').join('') + '</table>' : 'ยังไม่มีคำขอ';
+}
+
+/* ---------- สลิป ---------- */
+async function viewSlip() {
+  const list = await api('myPayslips');
+  $('#view').innerHTML = list.length ? list.map((s, i) => '<div class="card"><div class="row"><div><b>งวด ' + esc(s.start) + ' – ' + esc(s.end) + '</b><div class="mute">จ่าย ' + esc(s.payDate) + '</div></div><b>' + baht(s.net) + '</b></div>' +
+    '<button class="btn sec sm" data-i="' + i + '">ดูรายละเอียด</button><pre class="hidden" id="s' + i + '">' + esc(s.text) + '</pre></div>').join('') : '<div class="card mute">ยังไม่มีสลิป</div>';
+  document.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => $('#s' + b.dataset.i).classList.toggle('hidden'));
+}
+
+/* ---------- อนุมัติ (หัวหน้า) ---------- */
+async function viewApprove() {
+  const p = await api('mgrPending');
+  const reqHtml = p.requests.map((r, i) => '<div class="card"><div class="row"><b>' + esc(r.name) + '</b><span class="tag">' + esc(r.typeLabel) + (r.leaveType ? ' ' + esc(r.leaveType) : '') + '</span></div>' +
+    '<div class="mute">' + esc(r.companyName) + ' · ' + esc(r.from) + (r.to !== r.from ? ' – ' + esc(r.to) : '') +
+    (r.timeIn || r.timeOut ? ' · ' + esc(r.timeIn || '-') + '–' + esc(r.timeOut || '-') : '') + (r.hours ? ' · ' + r.hours + ' ชม.' : '') + (r.amount ? ' · ' + baht(r.amount) + ' บาท' : '') + '</div>' +
+    (r.detail ? '<div>' + esc(r.detail) + '</div>' : '') +
+    '<button class="btn sm" data-a="1" data-r="' + i + '">อนุมัติ</button><button class="btn sm red" data-a="0" data-r="' + i + '">ไม่อนุมัติ</button></div>').join('');
+  const linkHtml = p.links.map((l, i) => '<div class="card"><b>ผูกบัญชี: ' + esc(l.name) + '</b><div class="mute">' + esc(l.companyName) + ' · รหัส ' + esc(l.employeeId) + ' · LINE: ' + esc(l.lineName) + '</div>' +
+    '<button class="btn sm" data-la="1" data-l="' + i + '">อนุมัติ</button><button class="btn sm red" data-la="0" data-l="' + i + '">ไม่อนุมัติ</button></div>').join('');
+  $('#view').innerHTML = '<div id="am"></div>' + (reqHtml + linkHtml || '<div class="card mute">ไม่มีรายการรออนุมัติ</div>');
+  document.querySelectorAll('[data-r]').forEach((b) => b.onclick = async () => {
+    const r = p.requests[b.dataset.r];
+    try { await api('decideRequest', { companyId: r.companyId, reqId: r.reqId, approve: b.dataset.a === '1' }); viewApprove(); }
+    catch (e) { msg($('#am'), e.message); }
+  });
+  document.querySelectorAll('[data-l]').forEach((b) => b.onclick = async () => {
+    const l = p.links[b.dataset.l];
+    try { await api('decideLink', { companyId: l.companyId, lineUserId: l.lineUserId, approve: b.dataset.la === '1' }); viewApprove(); }
+    catch (e) { msg($('#am'), e.message); }
+  });
+}
+
+/* ---------- วันนี้ (หัวหน้า) ---------- */
+async function viewToday(companyId) {
+  companyId = companyId || ME.managed[0].companyId;
+  const r = await api('mgrToday', { companyId });
+  const s = r.summary;
+  $('#view').innerHTML = '<div class="card">' + (ME.managed.length > 1 ? '<select id="tc">' + ME.managed.map((c) => '<option value="' + esc(c.companyId) + '"' + (c.companyId === companyId ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>' : '') +
+    '<div class="grid" style="margin-top:10px"><div><b>' + s.present + '/' + s.total + '</b>มาแล้ว</div><div><b>' + s.late + '</b>สาย</div><div><b>' + s.notYet + '</b>ยังไม่มา</div></div></div>' +
+    '<div class="card"><table><tr><th>ชื่อ</th><th>เข้า</th><th>ออก</th><th>สถานะ</th></tr>' +
+    r.list.map((x) => '<tr><td>' + esc(x.name) + '<div class="mute">' + esc(x.dept) + '</div></td><td>' + esc(x.in) + '</td><td>' + esc(x.out) + '</td><td><span class="tag ' + (x.lateMin ? 'late' : x.status === 'ยังไม่มา' ? 'warn' : '') + '">' + esc(x.status) + '</span></td></tr>').join('') + '</table></div>';
+  if ($('#tc')) $('#tc').onchange = (e) => viewToday(e.target.value);
+}
+
+/* ---------- เงินเดือน (ฝ่ายบัญชี/เจ้าของ) ---------- */
+async function viewPayroll(companyId) {
+  const admins = ME.managed.filter((c) => c.admin);
+  companyId = companyId || admins[0].companyId;
+  const periods = await api('periods', { companyId });
+  const owner = String(ME.user.role).toLowerCase() === 'owner';
+  const stLabel = { open: ['เปิด', 'warn'], calculated: ['คำนวณแล้ว', ''], closed: ['ปิดแล้ว', 'ok'] };
+  $('#view').innerHTML = '<div class="card">' + (admins.length > 1 ? '<select id="pc">' + admins.map((c) => '<option value="' + esc(c.companyId) + '"' + (c.companyId === companyId ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>' : '<b>' + esc(admins[0].name) + '</b>') +
+    '<h2 style="margin-top:12px">สร้างงวดใหม่</h2><div class="row"><input type="month" id="pm" value="' + today().slice(0, 7) + '"><select id="py"><option value="half|1">งวด 1–15</option><option value="half|2">งวด 16–สิ้นเดือน</option><option value="month|">รายเดือน</option></select></div>' +
+    '<button class="btn sec" id="pn">สร้างงวด</button></div><div id="pmsg"></div>' +
+    periods.map((p, i) => '<div class="card"><div class="row"><div><b>' + esc(p.periodId) + '</b><div class="mute">' + esc(p.start) + ' – ' + esc(p.end) + ' · จ่าย ' + esc(p.payDate) + '</div></div><span class="tag ' + (stLabel[p.status] || [])[1] + '">' + esc((stLabel[p.status] || [p.status])[0]) + '</span></div>' +
+      (p.status !== 'closed' ? '<button class="btn sm" data-act="calcPeriod" data-p="' + i + '">คำนวณ</button>' : '') +
+      (p.status !== 'open' ? '<button class="btn sm sec" data-act="reportPeriod" data-p="' + i + '">รายงาน</button><button class="btn sm sec" data-act="exportTtb" data-p="' + i + '">ไฟล์โอน TTB</button>' : '') +
+      (p.status === 'calculated' ? '<button class="btn sm out" data-act="closePeriod" data-p="' + i + '">ปิดงวด</button>' : '') +
+      (p.status === 'closed' ? '<button class="btn sm" data-act="sendSlips" data-p="' + i + '">ส่งสลิป</button>' + (owner ? '<button class="btn sm red" data-act="reopenPeriod" data-p="' + i + '">เปิดงวด</button>' : '') : '') +
+      '</div>').join('');
+  if ($('#pc')) $('#pc').onchange = (e) => viewPayroll(e.target.value);
+  $('#pn').onclick = async () => {
+    const [cycle, half] = $('#py').value.split('|');
+    try { await api('createPeriod', { companyId, month: $('#pm').value, cycle, half }); viewPayroll(companyId); }
+    catch (e) { msg($('#pmsg'), e.message); }
+  };
+  document.querySelectorAll('[data-act]').forEach((b) => b.onclick = async () => {
+    const p = periods[b.dataset.p], act = b.dataset.act;
+    const data = { companyId, periodId: p.periodId };
+    if (act === 'closePeriod' && !confirm('ปิดงวด ' + p.periodId + '? ระบบจะตัดยอดเงินกู้และล็อกงวด')) return;
+    if (act === 'sendSlips' && !confirm('ส่งสลิปทาง LINE ให้พนักงานทุกคนในงวดนี้?')) return;
+    if (act === 'reopenPeriod') { data.reason = prompt('เหตุผลที่เปิดงวด'); if (!data.reason) return; }
+    if (act === 'exportTtb') { const d = prompt('วันที่มีผล (ปปปป-ดด-วว)', p.payDate); if (!d) return; data.effectiveDate = d; }
+    try {
+      const r = await api(act, data);
+      let t = '';
+      if (act === 'calcPeriod') t = 'คำนวณ ' + r.count + ' คน\nสุทธิ ' + baht(r.net) + '\nโอน ' + baht(r.bank) + ' (' + r.bankCount + ' คน) · เงินสด ' + baht(r.cash) + (r.warnings.length ? '\n\nต้องตรวจ:\n' + r.warnings.join('\n') : '');
+      if (act === 'reportPeriod') t = 'สร้างรายงานแล้ว เปิดในไฟล์บริษัท ชีท ' + r.sheet;
+      if (act === 'exportTtb') t = 'สร้างไฟล์ ' + r.fileName + '\n' + r.count + ' รายการ รวม ' + baht(r.total) + ' บาท\nวันที่มีผล ' + r.effectiveDate + (r.longNames.length ? '\nชื่อเกิน 35 ตัว: ' + r.longNames.join(', ') : '');
+      if (act === 'closePeriod' || act === 'reopenPeriod') t = 'สถานะ: ' + r.status;
+      if (act === 'sendSlips') t = 'ส่งสลิป ' + r.sent + ' คน' + (r.noLine.length ? '\nยังไม่ผูก LINE: ' + r.noLine.join(', ') : '');
+      if (act === 'calcPeriod' || act === 'closePeriod' || act === 'reopenPeriod') await viewPayroll(companyId);
+      msg($('#pmsg'), t, true);
+      if (r.url) $('#pmsg').innerHTML += '<a class="btn sec" href="' + esc(r.downloadUrl || r.url) + '" target="_blank">เปิดไฟล์</a>';
+    } catch (e) { msg($('#pmsg'), e.message); }
+  });
+}
+
+start();
+</script>
+</body>
+</html>
