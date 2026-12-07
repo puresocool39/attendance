@@ -43,7 +43,7 @@
   .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; }
   .grid div { background:var(--bg); border-radius:8px; padding:8px 4px; }
   .grid b { display:block; font-size:20px; }
-  .hidden { display:none; }
+  .hidden, #loading.hidden { display:none !important; }
   #loading { position:fixed; inset:0; background:rgba(255,255,255,.7); display:flex; align-items:center; justify-content:center; z-index:9; font-size:15px; }
 </style>
 </head>
@@ -56,7 +56,7 @@
 <script>
 /* ===== ตั้งค่า: แก้ 2 บรรทัดนี้ ===== */
 const LIFF_ID = '2012921514-7r9e7yzj';
-const API_URL = 'https://script.google.com/macros/s/AKfycbz98ELECzvXeoacrdYKk1oZMiF0L88mrwjKY0LNHi_ZgQPaz_xRIdwAg0r3Wbq60z2b/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbz9LLQQZorqaqCc_BQHymwnPpZaAHFEZ-SjPOOZTXC_e-MMZmolmBPh185Iv6gabx_a6g/exec';
 /* ================================= */
 
 let ME = null, TAB = 'clock', SELFIE = '';
