@@ -240,7 +240,7 @@ async function viewRequest() {
   const fields = () => {
     const t = $('#qt').value, d = today();
     $('#qf').innerHTML = '<label>' + (t === 'leave' ? 'ตั้งแต่วันที่' : 'วันที่') + '</label><input type="date" id="q1" value="' + d + '">' +
-      (t === 'leave' ? '<label>ถึงวันที่</label><input type="date" id="q2" value="' + d + '"><label>ประเภทการลา</label><select id="ql2"><option>ป่วย</option><option>กิจ</option><option>พักร้อน</option><option>XT</option></select>' : '') +
+      (t === 'leave' ? '<label>ถึงวันที่</label><input type="date" id="q2" value="' + d + '"><label>ประเภทการลา</label><select id="ql2"><option>ป่วย</option><option>กิจ</option><option>พักร้อน</option><option>EX</option><option>XT</option></select>' : '') +
       (t === 'fix' ? '<label>เวลาเข้า</label><input type="time" id="qi"><label>เวลาออก</label><input type="time" id="qo">' : '') +
       (t === 'ot' ? '<label>จำนวนชั่วโมง</label><input type="number" step="0.5" id="qh">' : '') +
       (t === 'advance' ? '<label>จำนวนเงิน (บาท)</label><input type="number" id="qa">' : '');
