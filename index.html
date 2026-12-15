@@ -221,7 +221,7 @@ async function doClock(type, companyId) {
       return;
     }
     SELFIE = '';
-    let text = (type === 'IN' ? '✅ เข้างาน ' : '✅ ออกงาน ') + r.time + ' น.\n' + r.companyName + ' · ' + r.location + ' (' + r.distance + ' ม.)';
+    let text = (type === 'IN' ? '✅ เข้างาน ' : '✅ ออกงาน ') + r.time + ' น.' + (r.maxRounds > 1 ? ' (รอบ ' + r.round + '/' + r.maxRounds + ')' : '') + '\n' + r.companyName + ' · ' + r.location + ' (' + r.distance + ' ม.)';
     if (r.lateMin) text += '\nสาย ' + r.lateMin + ' นาที';
     if (type === 'OUT') text += '\nทำงาน ' + (r.workedMin / 60).toFixed(1) + ' ชม.' + (r.otMin ? ' · OT ' + (r.otMin / 60).toFixed(1) + ' ชม. (รออนุมัติ)' : '');
     await loadMe();
@@ -238,7 +238,7 @@ async function viewHistory(month) {
     '<div class="grid" style="margin-top:10px"><div><b>' + r.summary.days + '</b>วันทำงาน</div><div><b>' + r.summary.late + '</b>ครั้งที่สาย</div><div><b>' + r.summary.ot + '</b>OT (ชม.)</div></div>' +
     (r.leave.length ? '<p class="mute">วันลาคงเหลือ: ' + r.leave.map((l) => esc(l.type) + ' ' + l.left + '/' + l.entitled).join(' · ') + '</p>' : '') + '</div>' +
     '<div class="card"><table><tr><th>วันที่</th><th>เข้า</th><th>ออก</th><th>ชม.</th><th>สถานะ</th></tr>' +
-    r.rows.map((x) => '<tr><td>' + esc(x.date.slice(8)) + '</td><td>' + esc(x.in) + '</td><td>' + esc(x.out) + '</td><td>' + x.workedH + (x.otH ? ' +' + x.otH : '') + '</td><td><span class="tag ' + (x.lateMin ? 'late' : '') + '">' + esc(x.status) + (x.lateMin ? ' ' + x.lateMin + 'น.' : '') + '</span></td></tr>').join('') +
+    r.rows.map((x) => '<tr><td>' + esc(x.date.slice(8)) + '</td><td>' + esc(x.in) + '</td><td>' + esc(x.out) + (x.rounds > 1 ? '<div class="mute">' + x.rounds + ' รอบ</div>' : '') + '</td><td>' + x.workedH + (x.otH ? ' +' + x.otH : '') + '</td><td><span class="tag ' + (x.lateMin ? 'late' : '') + '">' + esc(x.status) + (x.lateMin ? ' ' + x.lateMin + 'น.' : '') + '</span></td></tr>').join('') +
     '</table>' + (r.rows.length ? '' : '<p class="mute">ไม่มีข้อมูล</p>') + '</div>';
   $('#hm').onchange = (e) => viewHistory(e.target.value);
 }
