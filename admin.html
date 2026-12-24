@@ -105,7 +105,7 @@
 <script>
 /* ===== ตั้งค่า: ใช้ค่าเดียวกับ index.html ===== */
 const LIFF_ID = '2012921514-7r9e7yzj';
-const API_URL ='https://script.google.com/macros/s/AKfycbz98ELECzvXeoacrdYKk1oZMiF0L88mrwjKY0LNHi_ZgQPaz_xRIdwAg0r3Wbq60z2b/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbz98ELECzvXeoacrdYKk1oZMiF0L88mrwjKY0LNHi_ZgQPaz_xRIdwAg0r3Wbq60z2b/exec';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -239,7 +239,7 @@ async function viewDash() {
   $('#view').innerHTML =
     '<div class="grid" style="grid-template-columns:1fr 1fr 1fr 1.6fr">' +
       '<div class="card stat"><h3>พนักงานทั้งหมด</h3><div class="sub">ทำงานอยู่</div><div class="v blue">' + int(d.employees.total) + '</div><div class="u">คน (รายเดือน ' + d.employees.monthly + ')</div></div>' +
-      '<div class="card stat"><h3>เงินเดือนงวดล่าสุด</h3><div class="sub">' + (L ? esc(L.periodId) + ' · สุทธิ' : 'ยังไม่มีงวด') + '</div><div class="v green">' + (L ? int(L.net) : '-') + '</div><div class="u">บาท' + (L ? ' (รวมรับ ' + int(L.gross) + ')' : '') + '</div></div>' +
+      '<div class="card stat"><h3>เงินเดือนงวดล่าสุด</h3><div class="sub">' + (L ? esc(L.periodId) + ' · สุทธิ' + (d.hiddenPay ? ' (ไม่รวมแผนกบัญชี)' : '') : 'ยังไม่มีงวด') + '</div><div class="v green">' + (L ? int(L.net) : '-') + '</div><div class="u">บาท' + (L ? ' (รวมรับ ' + int(L.gross) + ')' : '') + '</div></div>' +
       '<div class="card stat"><h3>ประกันสังคม</h3><div class="sub">งวดล่าสุด ส่วนพนักงาน</div><div class="v amber">' + (L ? int(L.sso) : '-') + '</div><div class="u">บาท</div></div>' +
       '<div class="card"><h3>เงินเดือนแยกแผนก</h3><div class="sub">ยอดสุทธิงวดล่าสุด</div><div style="height:150px"><canvas id="c1"></canvas></div></div>' +
     '</div>' +
@@ -317,12 +317,13 @@ async function dataTable(el, sheet, opt) {
       (rows.length ? rows.map((r) => '<tr data-r="' + r._row + '">' + cols.map((h) => {
         let v = r[h];
         if (h === 'photo_url' && v) v = '<a href="' + esc(v) + '" target="_blank" onclick="event.stopPropagation()">รูป</a>';
+        else if (v === '***') v = '<span class="mute" title="เฉพาะเจ้าของ">🔒</span>';
         else if (NUMERIC.includes(h) && v !== '') v = baht(v);
         else if (h === 'status') v = '<span class="tag ' + ({ active: 'ok', inactive: '', 'ปกติ': 'ok', 'สาย': 'late', 'ขาด': 'late', 'รอตรวจ': 'warn', pending: 'warn', approved: 'ok', rejected: 'late' }[v] || '') + '">' + esc(v) + '</span>';
         else v = esc(v);
         return '<td class="' + (NUMERIC.includes(h) ? 'n' : '') + '">' + v + '</td>' + (showName && h === 'employee_id' ? '<td>' + esc(CTX.empName[r[h]] || '') + '</td>' : '');
       }).join('') + '</tr>').join('') : '<tr><td colspan="' + (cols.length + 1) + '" class="mute">ไม่มีข้อมูล</td></tr>') + '</tbody></table>';
-    $('#' + el + ' .cnt').textContent = rows.length + (t.total > t.rows.length ? ' / ' + t.total + ' (แสดงล่าสุด ' + t.rows.length + ')' : '') + ' รายการ';
+    $('#' + el + ' .cnt').textContent = rows.length + (t.total > t.rows.length ? ' / ' + t.total + ' (แสดงล่าสุด ' + t.rows.length + ')' : '') + ' รายการ' + (t.hiddenRows ? ' · ซ่อนแผนกบัญชี ' + t.hiddenRows : '');
     if (t.edit) document.querySelectorAll('#' + el + ' tbody tr[data-r]').forEach((tr) => tr.onclick = () => {
       const r = t.rows.find((x) => String(x._row) === tr.dataset.r);
       editRow(sheet, r, null, () => dataTable(el, sheet, opt), t);
@@ -369,6 +370,7 @@ async function editRow(sheet, row, defaults, after, meta) {
       return '<select data-f="' + h + '">' + (has || v === '' ? '' : '<option value="' + esc(v) + '">' + esc(v) + '</option>') + (o.some((x) => x[0] === '') ? '' : '<option value=""></option>') +
         o.map((x) => '<option value="' + esc(x[0]) + '"' + (String(x[0]) === String(v) ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('') + '</select>';
     }
+    if (v === '***') return '<input value="🔒 เฉพาะเจ้าของ" disabled>';
     const type = ['start_date', 'end_date', 'date', 'work_date', 'pay_date'].includes(h) ? 'date' : ['start', 'end', 'late_cutoff', 'min_out'].includes(h) ? 'time' : 'text';
     return '<input type="' + type + '" data-f="' + h + '" value="' + esc(v) + '"' + (h === 'key' && sheet === 'Settings' && !isNew ? ' readonly' : '') + '>';
   };
@@ -445,13 +447,19 @@ async function viewPay(pick) {
     if (act === 'closePeriod' && !confirm('ปิดงวด ' + p.periodId + '? ระบบจะตัดยอดเงินกู้และล็อกงวด')) return;
     if (act === 'sendSlips' && !confirm('ส่งสลิปทาง LINE ให้พนักงานทุกคนในงวดนี้?')) return;
     if (act === 'reopenPeriod') { data.reason = prompt('เหตุผลที่เปิดงวด'); if (!data.reason) return; }
-    if (act === 'exportTtb') { const d = prompt('วันที่มีผล (ปปปป-ดด-วว)', p.payDate); if (!d) return; data.effectiveDate = d; }
+    if (act === 'exportTtb') {
+      const d = prompt('วันที่มีผล (ปปปป-ดด-วว)', p.payDate); if (!d) return; data.effectiveDate = d;
+      if (CTX.user.owner) {
+        const s = prompt('ทำไฟล์โอนของใคร\n1 = ทุกคน (ไฟล์เดียว)\n2 = ไม่รวมแผนกบัญชีและการเงิน (ไฟล์ -A ให้ฝ่ายบัญชีใช้)\n3 = เฉพาะแผนกบัญชีและการเงิน (ไฟล์ -B)\n\nอย่าอัปโหลดไฟล์ 1 คู่กับไฟล์ 2/3 จะโอนซ้ำ', '1');
+        if (!s) return; data.scope = { 1: 'all', 2: 'public', 3: 'confidential' }[s.trim()] || 'all';
+      }
+    }
     try {
       const r = await api(act, data);
       let t = '';
-      if (act === 'calcPeriod') t = 'คำนวณ ' + r.count + ' คน · สุทธิ ' + baht(r.net) + ' · โอน ' + baht(r.bank) + ' (' + r.bankCount + ' คน) · เงินสด ' + baht(r.cash) + (r.warnings.length ? '\n\nต้องตรวจ:\n' + r.warnings.join('\n') : '');
+      if (act === 'calcPeriod') t = (r.hidden ? '(ไม่รวมแผนกบัญชีและการเงิน ' + r.hidden + ' คน)\n' : '') + 'คำนวณ ' + r.count + ' คน · สุทธิ ' + baht(r.net) + ' · โอน ' + baht(r.bank) + ' (' + r.bankCount + ' คน) · เงินสด ' + baht(r.cash) + (r.warnings.length ? '\n\nต้องตรวจ:\n' + r.warnings.join('\n') : '');
       if (act === 'reportPeriod') t = 'สร้างชีท ' + r.sheet + ' ในไฟล์บริษัทแล้ว';
-      if (act === 'exportTtb') t = 'สร้างไฟล์ ' + r.fileName + ' · ' + r.count + ' รายการ รวม ' + baht(r.total) + ' บาท' + (r.longNames.length ? '\nชื่อเกิน 35 ตัว: ' + r.longNames.join(', ') : '');
+      if (act === 'exportTtb') t = 'สร้างไฟล์ ' + r.fileName + ' · ' + r.count + ' รายการ รวม ' + baht(r.total) + ' บาท' + (r.skipped ? '\nไม่รวมแผนกบัญชีและการเงิน ' + r.skipped + ' คน (เจ้าของทำไฟล์ -B แยก)' : '') + (r.longNames.length ? '\nชื่อเกิน 35 ตัว: ' + r.longNames.join(', ') : '');
       if (act === 'sendSlips') t = 'ส่งสลิป ' + r.sent + ' คน' + (r.noLine.length ? '\nยังไม่ผูก LINE: ' + r.noLine.join(', ') : '');
       if (['calcPeriod', 'closePeriod', 'reopenPeriod'].includes(act)) { await viewPay(p.periodId); }
       msg($('#pmsg'), t || 'เรียบร้อย', true);
@@ -475,6 +483,7 @@ async function viewPay(pick) {
     });
   });
   html += '</tbody><tfoot><tr><td></td>' + cols.map((c) => '<td class="n">' + (r.totals[c.field] !== undefined ? baht(r.totals[c.field]) : c.field === 'name' ? 'รวม ' + r.lines.length + ' คน' : '') + '</td>').join('') + '<td></td></tr></tfoot></table></div>' +
+    (r.hidden ? '<p class="mute">🔒 ไม่แสดงแผนกบัญชีและการเงิน ' + r.hidden + ' คน (ยอดรวมด้านบนไม่รวมคนกลุ่มนี้)</p>' : '') +
     '<p class="mute noprint">คลิกแถวเพื่อใส่ "ปรับมือ" หรือหมายเหตุ แล้วกดคำนวณอีกครั้ง (ปรับมือจะถูกเก็บไว้ทุกครั้งที่คำนวณใหม่)</p>';
   $('#ptab').innerHTML = html;
   if ($('#pprint')) $('#pprint').onclick = () => window.print();

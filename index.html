@@ -367,7 +367,7 @@ async function viewPayroll(companyId) {
       let t = '';
       if (act === 'calcPeriod') t = 'คำนวณ ' + r.count + ' คน\nสุทธิ ' + baht(r.net) + '\nโอน ' + baht(r.bank) + ' (' + r.bankCount + ' คน) · เงินสด ' + baht(r.cash) + (r.warnings.length ? '\n\nต้องตรวจ:\n' + r.warnings.join('\n') : '');
       if (act === 'reportPeriod') t = 'สร้างรายงานแล้ว เปิดในไฟล์บริษัท ชีท ' + r.sheet;
-      if (act === 'exportTtb') t = 'สร้างไฟล์ ' + r.fileName + '\n' + r.count + ' รายการ รวม ' + baht(r.total) + ' บาท\nวันที่มีผล ' + r.effectiveDate + (r.longNames.length ? '\nชื่อเกิน 35 ตัว: ' + r.longNames.join(', ') : '');
+      if (act === 'exportTtb') t = 'สร้างไฟล์ ' + r.fileName + '\n' + r.count + ' รายการ รวม ' + baht(r.total) + ' บาท\nวันที่มีผล ' + r.effectiveDate + (r.skipped ? '\nไม่รวมแผนกบัญชีและการเงิน ' + r.skipped + ' คน (เจ้าของทำไฟล์แยก)' : '') + (r.longNames.length ? '\nชื่อเกิน 35 ตัว: ' + r.longNames.join(', ') : '');
       if (act === 'closePeriod' || act === 'reopenPeriod') t = 'สถานะ: ' + r.status;
       if (act === 'sendSlips') t = 'ส่งสลิป ' + r.sent + ' คน' + (r.noLine.length ? '\nยังไม่ผูก LINE: ' + r.noLine.join(', ') : '');
       if (act === 'calcPeriod' || act === 'closePeriod' || act === 'reopenPeriod') await viewPayroll(companyId);
