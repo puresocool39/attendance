@@ -509,22 +509,64 @@ async function viewAtt(sub) {
   sub = sub || 'sum';
   const t = today(), first = t.slice(0, 8) + '01';
   const range = '<input type="date" id="af" value="' + (CTX.af || first) + '"> – <input type="date" id="at" value="' + (CTX.at || t) + '"><button class="btn sm sec" id="ago">แสดง</button>';
-  $('#view').innerHTML = '<div class="card">' + subTabs([['sum', 'สรุปรายคน'], ['day', 'ลงเวลารายวัน (แก้ไขได้)'], ['log', 'ประวัติสแกน']], sub) + '<div class="row noprint" style="margin-bottom:12px">' + range + '</div><div id="t1"></div></div>';
+  const empSel = sub === 'person' ? '<select id="ae" style="min-width:240px">' + CTX.lookups.emps.filter((e) => e.status !== 'inactive' || String(e.employee_id) === CTX.personId)
+    .map((e) => '<option value="' + esc(e.employee_id) + '"' + (String(e.employee_id) === CTX.personId ? ' selected' : '') + '>' + esc(e.employee_id + ' · ' + (e.full_name || e.nickname || '')) + '</option>').join('') + '</select>' : '';
+  $('#view').innerHTML = '<div class="card">' + subTabs([['sum', 'สรุปรายคน'], ['person', 'รายงานรายบุคคล'], ['day', 'ลงเวลารายวัน (แก้ไขได้)'], ['log', 'ประวัติสแกน']], sub) +
+    '<div class="row noprint" style="margin-bottom:12px">' + empSel + range + '</div><div id="t1"></div></div>';
   bindSub(viewAtt);
-  const go = () => { CTX.af = $('#af').value; CTX.at = $('#at').value; viewAtt(sub); };
+  const go = () => { CTX.af = $('#af').value; CTX.at = $('#at').value; if ($('#ae')) CTX.personId = $('#ae').value; viewAtt(sub); };
   $('#ago').onclick = go;
+  if ($('#ae')) $('#ae').onchange = go;
   const from = $('#af').value, to = $('#at').value;
+  if (sub === 'person') return personReport(from, to);
   if (sub === 'day') return dataTable('t1', 'Attendance', { query: { from, to }, defaults: { work_date: t } });
   if (sub === 'log') return dataTable('t1', 'TimeLogs', { query: { from, to } });
   const r = await api('adminAttendanceReport', { companyId: CTX.companyId, from, to });
   const H = [['employeeId', 'รหัส'], ['name', 'ชื่อ'], ['dept', 'แผนก'], ['days', 'วันทำงาน'], ['late', 'สาย (ครั้ง)'], ['lateMin', 'สาย (นาที)'], ['otH', 'OT อนุมัติ'], ['otReqH', 'OT ที่ขอ'], ['shortH', 'ขาด (ชม.)'], ['absent', 'ขาดงาน'], ['leave', 'ลา'], ['paidLeave', 'ลารับเงิน'], ['check', 'รอตรวจ']];
   $('#t1').innerHTML = '<div class="row noprint" style="margin-bottom:10px"><span class="mute">' + r.rows.length + ' คน · ' + esc(r.from) + ' ถึง ' + esc(r.to) + '</span><span class="grow"></span><button class="btn sm sec" id="sp">พิมพ์</button><button class="btn sm sec" id="sc">CSV</button></div>' +
     '<div class="tablewrap"><table><thead><tr>' + H.map((h, i) => '<th class="' + (i > 2 ? 'n' : '') + '">' + h[1] + '</th>').join('') + '</tr></thead><tbody>' +
-    r.rows.map((x) => '<tr>' + H.map((h, i) => '<td class="' + (i > 2 ? 'n' : '') + '">' + (h[0] === 'check' && x.check ? '<span class="tag warn">' + x.check + '</span>' : h[0] === 'absent' && x.absent ? '<span class="tag late">' + x.absent + '</span>' : esc(x[h[0]] || (i > 2 ? '' : ''))) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+    r.rows.map((x) => '<tr data-p="' + esc(x.employeeId) + '" title="ดูรายงานรายบุคคล">' + H.map((h, i) => '<td class="' + (i > 2 ? 'n' : '') + '">' + (h[0] === 'check' && x.check ? '<span class="tag warn">' + x.check + '</span>' : h[0] === 'absent' && x.absent ? '<span class="tag late">' + x.absent + '</span>' : esc(x[h[0]] || (i > 2 ? '' : ''))) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  document.querySelectorAll('#t1 tr[data-p]').forEach((tr) => tr.onclick = () => { CTX.personId = tr.dataset.p; viewAtt('person'); });
   $('#sp').onclick = () => window.print();
   $('#sc').onclick = () => { const a = document.createElement('a'); const q = (v) => '"' + String(v).replace(/"/g, '""') + '"';
     a.href = URL.createObjectURL(new Blob(['\ufeff' + [H.map((h) => q(h[1])).join(',')].concat(r.rows.map((x) => H.map((h) => q(x[h[0]])).join(','))).join('\r\n')], { type: 'text/csv' }));
     a.download = 'attendance_' + r.from + '_' + r.to + '.csv'; a.click(); };
+}
+
+/* ===== รายงานรายบุคคล ===== */
+async function personReport(from, to) {
+  if (!CTX.personId) CTX.personId = $('#ae') ? $('#ae').value : '';
+  if (!CTX.personId) { $('#t1').innerHTML = '<p class="mute">เลือกพนักงาน</p>'; return; }
+  const r = await api('adminEmployeeReport', { companyId: CTX.companyId, employeeId: CTX.personId, from, to });
+  const E = r.employee, S = r.summary;
+  const tag = (st) => '<span class="tag ' + ({ 'ปกติ': 'ok', 'สาย': 'late', 'ขาด': 'late', 'เข้าเกินเวลา': 'late', 'ออกก่อนเวลา': 'late', 'รอตรวจ': 'warn', 'ทำงานอยู่': 'warn', 'ไม่มีข้อมูล': 'warn' }[st] || (/^ลา|XT/.test(st) ? 'warn' : '')) + '">' + esc(st) + '</span>';
+  const tile = (k, v, cls) => '<div class="tile"><div>' + k + '</div><b class="' + (cls || '') + '" style="font-size:20px">' + v + '</b></div>';
+  $('#t1').innerHTML =
+    '<div class="row" style="align-items:flex-start"><div><h3 style="margin:0">' + esc(E.employeeId) + ' · ' + esc(E.fullName || E.name) + '</h3>' +
+      '<div class="mute">' + esc(r.company) + ' · แผนก ' + esc(E.dept) + (E.position ? ' · ตำแหน่ง ' + esc(E.position) : '') + ' · ' + (E.wageType === 'monthly' ? 'รายเดือน' : 'รายวัน') +
+      (E.shift ? ' · กะ ' + esc(E.shift) : '') + (E.startDate ? ' · เริ่มงาน ' + esc(E.startDate) : '') + '</div>' +
+      '<div class="mute">ช่วงวันที่ ' + esc(r.from) + ' ถึง ' + esc(r.to) + '</div></div><span class="grow"></span>' +
+      '<span class="noprint row"><button class="btn sm sec" id="pp">พิมพ์</button><button class="btn sm sec" id="pc">CSV</button></span></div>' +
+    '<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(105px,1fr));margin:14px 0">' +
+      tile('วันทำงาน', S.workDays, 'green') + tile('มาทำงาน (วัน)', S.present) + tile('ชั่วโมงทำงาน', S.workedH) + tile('สาย ครั้ง (นาที)', S.late + ' (' + S.lateMin + ')', S.late ? 'red' : '') +
+      tile('OT อนุมัติ (ชม.)', S.otH, 'blue') + tile('OT ที่ขอ (ชม.)', S.otReqH) + tile('ขาด (ชม.)', S.shortH, S.shortH ? 'amber' : '') + tile('ขาดงาน', S.absent, S.absent ? 'red' : '') +
+      tile('ลา (รับเงิน)', S.leave + ' (' + S.paidLeave + ')', S.leave ? 'amber' : '') + tile('วันหยุด', S.off) + tile('รอตรวจ', S.check, S.check ? 'amber' : '') + tile('ไม่มีข้อมูล', S.noData, S.noData ? 'amber' : '') +
+    '</div>' +
+    '<div class="tablewrap"><table><thead><tr><th>วันที่</th><th>วัน</th><th>กะ</th><th>เข้า–ออก</th><th class="n">ชม.ทำงาน</th><th class="n">สาย (น.)</th><th class="n">OT อนุมัติ</th><th class="n">OT ที่ขอ</th><th class="n">ขาด (น.)</th><th class="n">นับวัน</th><th>สถานะ</th><th>หมายเหตุ</th></tr></thead><tbody>' +
+    r.days.map((x) => '<tr style="' + (x.off ? 'background:#fafafa' : '') + '"><td>' + esc(x.date) + '</td><td>' + esc(x.weekday) + '</td><td>' + esc(x.shift) + '</td><td>' +
+      (x.rounds.length ? x.rounds.map((o) => esc(o.in || '?') + '–' + esc(o.out || '…')).join('<br>') : '<span class="mute">' + esc(x.off) + '</span>') + '</td>' +
+      '<td class="n">' + (x.workedH || '') + '</td><td class="n">' + (x.lateMin || '') + '</td><td class="n">' + (x.otH || '') + '</td><td class="n">' + (x.otReqH || '') + '</td><td class="n">' + (x.shortMin || '') + '</td><td class="n">' + (x.dayCount || '') + '</td>' +
+      '<td>' + (x.status ? tag(x.status) : '') + '</td><td style="white-space:normal;max-width:260px" class="mute">' + esc(x.note) + '</td></tr>').join('') +
+    '</tbody><tfoot><tr><td colspan="4">รวม</td><td class="n">' + S.workedH + '</td><td class="n">' + S.lateMin + '</td><td class="n">' + S.otH + '</td><td class="n">' + S.otReqH + '</td><td class="n">' + Math.round(S.shortH * 60) + '</td><td class="n">' + S.workDays + '</td><td colspan="2"></td></tr></tfoot></table></div>' +
+    (r.requests.length ? '<h3 style="margin-top:18px">คำขอในช่วงนี้</h3><div class="tablewrap"><table><thead><tr><th>คำขอ</th><th>วันที่</th><th>รายละเอียด</th><th>สถานะ</th></tr></thead><tbody>' +
+      r.requests.map((q) => '<tr><td>' + esc(q.type + (q.leaveType ? ' ' + q.leaveType : '')) + '</td><td>' + esc(q.from) + (q.to !== q.from ? ' – ' + esc(q.to) : '') + '</td><td style="white-space:normal">' + esc(q.detail) + '</td><td>' +
+        '<span class="tag ' + ({ approved: 'ok', rejected: 'late', pending: 'warn' }[q.status] || '') + '">' + esc({ approved: 'อนุมัติ', rejected: 'ไม่อนุมัติ', pending: 'รออนุมัติ' }[q.status] || q.status) + '</span></td></tr>').join('') + '</tbody></table></div>' : '');
+  $('#pp').onclick = () => window.print();
+  $('#pc').onclick = () => {
+    const rows = r.days.map((x) => ({ date: x.date, weekday: x.weekday, shift: x.shift, rounds: x.rounds.map((o) => (o.in || '?') + '-' + (o.out || '')).join(' / '), workedH: x.workedH, lateMin: x.lateMin, otH: x.otH, otReqH: x.otReqH, shortMin: x.shortMin, dayCount: x.dayCount, status: x.status, note: x.note }));
+    Object.assign(LABEL, { weekday: 'วัน', shift: 'กะ', rounds: 'เข้า-ออก', workedH: 'ชม.ทำงาน', lateMin: 'สาย (นาที)', otH: 'OT อนุมัติ', otReqH: 'OT ที่ขอ', shortMin: 'ขาด (นาที)', dayCount: 'นับวัน' });
+    downloadCSV('report_' + E.employeeId + '_' + r.from + '_' + r.to + '.csv', Object.keys(rows[0] || { date: '' }), rows);
+  };
 }
 
 /* ===== คำขอ ===== */
