@@ -227,7 +227,8 @@ function show(tab) {
   history.replaceState(null, '', '#' + CTX.tab);
   document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.t === CTX.tab));
   Object.values(charts).forEach((c) => c.destroy());
-  ({ dash: viewDash, emp: viewEmp, pay: viewPay, adj: viewAdj, att: viewAtt, req: viewReq, admin: viewAdmin })[CTX.tab]()
+  const goPerson = CTX.tab === 'att' && CTX.goPerson; CTX.goPerson = false;
+  (goPerson ? viewAtt('person') : ({ dash: viewDash, emp: viewEmp, pay: viewPay, adj: viewAdj, att: viewAtt, req: viewReq, admin: viewAdmin })[CTX.tab]())
     .catch((e) => { $('#view').innerHTML = '<div class="card"><div class="msg err">' + esc(e.message) + '</div></div>'; });
 }
 
@@ -266,6 +267,9 @@ async function viewDash() {
           (L && L.warnings ? '<div class="row" style="margin-top:6px"><span>งวดล่าสุดมีรายการต้องตรวจ</span><span class="grow"></span><span class="tag late">' + L.warnings + ' คน</span></div>' : '') + '</div>' +
       '</div>' +
     '</div>' +
+    '<div class="card" style="margin-top:16px"><div class="row"><div><h3>เข้า–ออกงานวันนี้</h3><div class="sub" style="margin:0" id="tlsub"></div></div><span class="grow"></span>' +
+      '<span class="subtabs noprint" id="tlf" style="margin:0"></span><input id="tls" placeholder="ค้นหาชื่อ/แผนก" style="width:180px"><button class="btn sm sec" id="tlr">รีเฟรช</button></div>' +
+      '<div class="tablewrap" style="margin-top:10px;max-height:460px" id="tlt"></div></div>' +
     (d.trend.length > 1 ? '<div class="card" style="margin-top:16px"><h3>ยอดเงินเดือนย้อนหลัง</h3><div class="sub">รวมรับและสุทธิ แต่ละงวด</div><div style="height:220px"><canvas id="c2"></canvas></div></div>' : '');
 
   // ถ้าโหลด Chart.js ไม่ได้ แสดงกราฟแท่งแบบง่ายแทน
@@ -288,6 +292,8 @@ async function viewDash() {
       { label: 'สุทธิ', data: d.trend.map((x) => x.net), backgroundColor: '#17a689', borderRadius: 3 }] },
       options: { maintainAspectRatio: false, scales: { y: { ticks: { callback: (v) => int(v) } } } } });
   }
+  renderToday(d);
+  $('#tlr').onclick = () => viewDash();
   $('#addEmp').onclick = () => editRow('Employees', null, { status: 'active', wage_type: 'daily', pay_cycle: 'half', pay_method: '1', sso: 'Y', sso_mode: 'calc' }, () => viewDash());
   $('#gen').onclick = async () => {
     const [cycle, half] = $('#gy').value.split('|');
@@ -300,6 +306,41 @@ async function viewDash() {
       msg($('#gmsg'), 'งวด ' + pid + ' คำนวณ ' + r.count + ' คน\nสุทธิ ' + baht(r.net) + ' บาท' + (r.warnings.length ? '\nต้องตรวจ ' + r.warnings.length + ' รายการ (ดูในแท็บเงินเดือน)' : ''), true);
     } catch (e) { msg($('#gmsg'), e.message); }
   };
+}
+
+/** ตารางเข้า–ออกงานวันนี้ในหน้าภาพรวม */
+function renderToday(d) {
+  const L = d.todayList || [];
+  const isIn = (x) => x.rounds.length > 0;
+  const working = (x) => isIn(x) && !x.rounds[x.rounds.length - 1].out;
+  const leave = (x) => /^(ลา|XT)/.test(x.status);
+  const groups = [
+    ['all', 'ทั้งหมด', () => true], ['in', 'เข้างานแล้ว', isIn], ['working', 'กำลังทำงาน', working], ['out', 'ออกงานแล้ว', (x) => isIn(x) && !working(x)],
+    ['late', 'สาย', (x) => x.lateMin > 0], ['none', 'ยังไม่เข้า', (x) => !isIn(x) && !x.off && !leave(x)], ['leave', 'ลา', leave], ['off', 'วันหยุด', (x) => !!x.off],
+  ];
+  CTX.tlf = CTX.tlf || 'all';
+  const draw = () => {
+    const g = groups.find((x) => x[0] === CTX.tlf) || groups[0];
+    const q = ($('#tls').value || '').toLowerCase();
+    const rows = L.filter(g[2]).filter((x) => !q || (x.name + ' ' + x.dept + ' ' + x.employeeId).toLowerCase().includes(q))
+      .sort((a, b) => (isIn(b) - isIn(a)) || (b.fromYesterday - a.fromYesterday) || String(a.rounds[0] ? a.rounds[0].in : '').localeCompare(String(b.rounds[0] ? b.rounds[0].in : '')) || a.employeeId.localeCompare(b.employeeId));
+    $('#tlf').innerHTML = groups.map((x) => '<button data-g="' + x[0] + '" class="' + (x[0] === CTX.tlf ? 'on' : '') + '">' + x[1] + ' ' + L.filter(x[2]).length + '</button>').join('');
+    document.querySelectorAll('#tlf button').forEach((b) => b.onclick = () => { CTX.tlf = b.dataset.g; draw(); });
+    const tg = (x) => {
+      if (working(x)) return '<span class="tag ok">กำลังทำงาน</span>' + (x.fromYesterday ? ' <span class="mute">(เข้าเมื่อวาน)</span>' : '');
+      const st = x.status;
+      return '<span class="tag ' + ({ 'สาย': 'late', 'ขาด': 'late', 'เข้าเกินเวลา': 'late', 'ยังไม่เข้างาน': 'warn', 'รอตรวจ': 'warn', 'ปกติ': '' }[st] || (/^ลา|XT/.test(st) ? 'warn' : '')) + '">' + esc(isIn(x) && st === 'ปกติ' ? 'ออกงานแล้ว' : st) + '</span>';
+    };
+    $('#tlt').innerHTML = '<table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>แผนก</th><th>กะ</th><th>เข้า</th><th>ออก</th><th class="n">สาย (น.)</th><th>สถานะ</th></tr></thead><tbody>' +
+      (rows.length ? rows.map((x) => '<tr data-p="' + esc(x.employeeId) + '" title="ดูรายงานรายบุคคล"><td>' + esc(x.employeeId) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.dept) + '</td><td>' + esc(x.shift) + '</td>' +
+        '<td>' + x.rounds.map((o) => esc(o.in)).join('<br>') + '</td><td>' + x.rounds.map((o) => o.out ? esc(o.out) : '<span class="mute">–</span>').join('<br>') + '</td>' +
+        '<td class="n">' + (x.lateMin ? '<span class="red">' + x.lateMin + '</span>' : '') + '</td><td>' + tg(x) + '</td></tr>').join('')
+        : '<tr><td colspan="8" class="mute">ไม่มีรายการ</td></tr>') + '</tbody></table>';
+    document.querySelectorAll('#tlt tr[data-p]').forEach((tr) => tr.onclick = () => { CTX.personId = tr.dataset.p; CTX.af = d.today.slice(0, 8) + '01'; CTX.at = d.today; CTX.goPerson = true; show('att'); });
+    $('#tlsub').textContent = 'วันที่ ' + d.today + ' · เข้างานแล้ว ' + L.filter(isIn).length + ' คน · กำลังทำงาน ' + L.filter(working).length + ' คน · อัปเดต ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+  };
+  $('#tls').oninput = draw;
+  draw();
 }
 
 /* ===== ตารางทั่วไป (อ่าน/ค้นหา/แก้/เพิ่ม/ลบ/ส่งออก) ===== */
