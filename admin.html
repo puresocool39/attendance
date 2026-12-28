@@ -105,7 +105,7 @@
 <script>
 /* ===== ตั้งค่า: ใช้ค่าเดียวกับ index.html ===== */
 const LIFF_ID = '2012921514-7r9e7yzj';
-const API_URL = 'https://script.google.com/macros/s/AKfycbz98ELECzvXeoacrdYKk1oZMiF0L88mrwjKY0LNHi_ZgQPaz_xRIdwAg0r3Wbq60z2b/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbzrD5rctSHZNtY_ii_dUCk9JgdxDLYC7PodjcP7yJXHJAOtPBPjp8ozcM4sRx24lkmf/exec';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -312,7 +312,7 @@ async function viewDash() {
 function renderToday(d) {
   const L = d.todayList || [];
   const isIn = (x) => x.rounds.length > 0;
-  const working = (x) => isIn(x) && !x.rounds[x.rounds.length - 1].out;
+  const working = (x) => isIn(x) && !x.rounds[x.rounds.length - 1].out && (x.status === 'ทำงานอยู่' || x.status === '');
   const leave = (x) => /^(ลา|XT)/.test(x.status);
   const groups = [
     ['all', 'ทั้งหมด', () => true], ['in', 'เข้างานแล้ว', isIn], ['working', 'กำลังทำงาน', working], ['out', 'ออกงานแล้ว', (x) => isIn(x) && !working(x)],
@@ -333,7 +333,7 @@ function renderToday(d) {
     };
     $('#tlt').innerHTML = '<table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>แผนก</th><th>กะ</th><th>เข้า</th><th>ออก</th><th class="n">สาย (น.)</th><th>สถานะ</th></tr></thead><tbody>' +
       (rows.length ? rows.map((x) => '<tr data-p="' + esc(x.employeeId) + '" title="ดูรายงานรายบุคคล"><td>' + esc(x.employeeId) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.dept) + '</td><td>' + esc(x.shift) + '</td>' +
-        '<td>' + x.rounds.map((o) => esc(o.in)).join('<br>') + '</td><td>' + x.rounds.map((o) => o.out ? esc(o.out) : '<span class="mute">–</span>').join('<br>') + '</td>' +
+        '<td>' + x.rounds.map((o) => esc(o.in)).join('<br>') + '</td><td>' + x.rounds.map((o) => o.out ? esc(o.out) : '<span class="mute">' + (working(x) ? '–' : 'ไม่สแกนออก') + '</span>').join('<br>') + '</td>' +
         '<td class="n">' + (x.lateMin ? '<span class="red">' + x.lateMin + '</span>' : '') + '</td><td>' + tg(x) + '</td></tr>').join('')
         : '<tr><td colspan="8" class="mute">ไม่มีรายการ</td></tr>') + '</tbody></table>';
     document.querySelectorAll('#tlt tr[data-p]').forEach((tr) => tr.onclick = () => { CTX.personId = tr.dataset.p; CTX.af = d.today.slice(0, 8) + '01'; CTX.at = d.today; CTX.goPerson = true; show('att'); });
