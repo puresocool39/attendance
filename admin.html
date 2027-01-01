@@ -175,7 +175,7 @@ const SHOW = {
 function fieldOptions(h) {
   const L = CTX.lookups;
   const opts = {
-    wage_type: [['daily', 'รายวัน'], ['monthly', 'รายเดือน']], pay_cycle: [['half', 'ทุก 15 วัน'], ['month', 'รายเดือน']],
+    wage_type: [['daily', 'รายวัน'], ['monthly', 'รายเดือน'], ['commission', 'ค่ามืออย่างเดียว']], pay_cycle: [['half', 'ทุก 15 วัน'], ['month', 'รายเดือน']],
     pay_method: [['1', '1 โอน'], ['2', '2 เงินสด']], sso: [['Y', 'หัก'], ['N', 'ไม่หัก']], sso_mode: [['calc', 'คิด 5% อัตโนมัติ'], ['fixed', 'คงที่']],
     status: [['active', 'ทำงาน'], ['inactive', 'ลาออก/พัก']], flexible: [['N', 'ไม่'], ['Y', 'ใช่']], active: [['Y', 'ใช้'], ['N', 'ไม่ใช้']],
     out_optional: [['', 'ต้องสแกนออก'], ['Y', 'ไม่ต้อง']], no_clock: [['', 'ตามแผนก/ตำแหน่ง (ค่าตั้ง)'], ['Y', 'ไม่ต้องลงเวลา จ่ายเต็ม'], ['N', 'ต้องลงเวลา']], ot_mode: [['', 'อัตโนมัติ'], ['end', 'หลังเลิกกะ'], ['hours', 'เกินชั่วโมงทำงาน'], ['none', 'ไม่คิด OT']],
@@ -402,7 +402,7 @@ async function editRow(sheet, row, defaults, after, meta) {
     let o = fieldOptions(h);
     if (h === 'employee_id' && sheet !== 'Employees') o = CTX.lookups.emps.map((e) => [String(e.employee_id), e.employee_id + ' · ' + (e.full_name || e.nickname || '')]);
     if (h === 'type' && sheet === 'Loans') o = [['ยืม', 'ยืม'], ['ค้ำประกัน', 'ค้ำประกัน'], ['ซีแอล', 'ซีแอล']];
-    if (h === 'type' && sheet === 'Adjustments') o = ['พิเศษ', 'รายได้อื่น', 'ค่ากะ', 'ดริ้ง', 'เบิก', 'หักอื่น', 'สาย', 'ภาษี', 'ค่าเช่า', 'ค่าไฟ', 'เงินขาด'].map((x) => [x, x]);
+    if (h === 'type' && sheet === 'Adjustments') o = ['ค่ามือ', 'พิเศษ', 'รายได้อื่น', 'ค่ากะ', 'ดริ้ง', 'เบิก', 'หักอื่น', 'สาย', 'ภาษี', 'ค่าเช่า', 'ค่าไฟ', 'เงินขาด'].map((x) => [x, x]);
     if (h === 'leave_type') o = ['ป่วย', 'กิจ', 'EX', 'XT'].map((x) => [x, x]);
     if (h === 'status' && sheet === 'Loans') o = [['active', 'กำลังผ่อน'], ['closed', 'ปิดแล้ว']];
     if (h === 'status' && sheet === 'Attendance') o = ['', 'ปกติ', 'สาย', 'ขาด', 'รอตรวจ', 'ลาป่วย', 'ลากิจ', 'ลาEX', 'XT'].map((x) => [x, x || '(คำนวณใหม่)']);
@@ -545,10 +545,34 @@ async function viewPay(pick) {
 /* ===== เงินเพิ่ม/เงินหัก ===== */
 async function viewAdj(sub) {
   sub = sub || 'Adjustments';
-  $('#view').innerHTML = '<div class="card">' + subTabs([['Adjustments', 'เงินเพิ่ม/เงินหักรายงวด'], ['Loans', 'เงินกู้ ค้ำประกัน ซีแอล']], sub) +
+  if (sub === 'comm') return viewCommission();
+  $('#view').innerHTML = '<div class="card">' + subTabs([['Adjustments', 'เงินเพิ่ม/เงินหักรายงวด'], ['comm', 'บันทึกค่ามือรายวัน'], ['Loans', 'เงินกู้ ค้ำประกัน ซีแอล']], sub) +
     '<div class="sub">' + (sub === 'Adjustments' ? 'ใส่ period_id (เช่น 2026-12-H2) หรือวันที่ในงวด · ประเภท: พิเศษ รายได้อื่น ค่ากะ ดริ้ง = เพิ่ม / เบิก หักอื่น สาย ภาษี ค่าเช่า ค่าไฟ = หัก' : 'ระบบหักงวดละ installment จนกว่า balance จะเป็น 0 (ตัดยอดตอนปิดงวด)') + '</div><div id="t1"></div></div>';
   bindSub(viewAdj);
   await dataTable('t1', sub, { defaults: sub === 'Adjustments' ? { date: today(), created_by: CTX.user.name } : { date: today(), status: 'active', paid: 0, type: 'ยืม' } });
+}
+
+/** บันทึกค่ามือรายวันของพนักงานที่ได้ค่ามืออย่างเดียว (เช่น หมอนวด) */
+async function viewCommission() {
+  CTX.cd = CTX.cd || today();
+  const r = await api('adminCommission', { companyId: CTX.companyId, date: CTX.cd });
+  $('#view').innerHTML = '<div class="card">' + subTabs([['Adjustments', 'เงินเพิ่ม/เงินหักรายงวด'], ['comm', 'บันทึกค่ามือรายวัน'], ['Loans', 'เงินกู้ ค้ำประกัน ซีแอล']], 'comm') +
+    '<div class="sub">พนักงานตำแหน่ง ' + esc(r.positions || '-') + ' หรือประเภทค่าจ้าง "ค่ามืออย่างเดียว" ได้เฉพาะค่ามือ (ไม่มีค่าแรง) · ใส่ยอดรวมของวัน แล้วกดบันทึก (บันทึกซ้ำวันเดิม = แก้ยอด)</div>' +
+    '<div class="row noprint" style="margin-bottom:10px"><input type="date" id="cdate" value="' + esc(r.date) + '"><span class="grow"></span><span class="mute" id="csum"></span><button class="btn" id="csave">บันทึกค่ามือ</button></div><div id="cm"></div>' +
+    (r.staff.length ? '<div class="tablewrap"><table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>ตำแหน่ง</th><th>วันนี้</th><th class="n">ค่ามือ (บาท)</th><th>หมายเหตุ (เช่น จำนวนคิว)</th><th class="n">รวมทั้งเดือน</th></tr></thead><tbody>' +
+      r.staff.map((x, i) => '<tr><td>' + esc(x.employeeId) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.pos) + '</td><td>' + (x.present ? '<span class="tag ok">มาทำงาน</span>' : '<span class="tag">ไม่ได้สแกน</span>') + '</td>' +
+        '<td class="n"><input type="number" min="0" step="1" data-ca="' + i + '" value="' + (x.amount || '') + '" style="width:120px;text-align:right"></td>' +
+        '<td><input data-cn="' + i + '" value="' + esc(x.note) + '" style="width:100%"></td><td class="n">' + baht(x.monthTotal) + '</td></tr>').join('') + '</tbody></table></div>'
+      : '<p class="mute">ยังไม่มีพนักงานค่ามือ ตั้งค่า COMMISSION_POSITIONS ในชีทค่าตั้ง (เช่น G) หรือเปลี่ยนประเภทค่าจ้างของพนักงานเป็น "ค่ามืออย่างเดียว"</p>') + '</div>';
+  bindSub(viewAdj);
+  const sum = () => { let t = 0; document.querySelectorAll('[data-ca]').forEach((x) => { t += Number(x.value || 0); }); $('#csum').textContent = 'รวมวันนี้ ' + baht(t) + ' บาท'; };
+  document.querySelectorAll('[data-ca]').forEach((x) => x.oninput = sum); sum();
+  $('#cdate').onchange = (e) => { CTX.cd = e.target.value; viewCommission(); };
+  $('#csave').onclick = async () => {
+    const items = r.staff.map((x, i) => ({ employee_id: x.employeeId, amount: $('[data-ca="' + i + '"]').value, note: $('[data-cn="' + i + '"]').value }));
+    try { const s = await api('adminSaveCommission', { companyId: CTX.companyId, date: $('#cdate').value, items }); msg($('#cm'), 'บันทึกค่ามือ ' + s.saved + ' คน รวม ' + baht(s.total) + ' บาท', true); setTimeout(viewCommission, 900); }
+    catch (e) { msg($('#cm'), e.message); }
+  };
 }
 
 /* ===== ลงเวลา ===== */
