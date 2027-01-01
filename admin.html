@@ -148,7 +148,7 @@ const LABEL = {
   wage_type: 'ประเภทค่าจ้าง', daily_rate: 'ค่าแรง/วัน', monthly_salary: 'เงินเดือน', pay_cycle: 'รอบจ่าย', allowance_per_day: 'เบี้ยเลี้ยง/วัน',
   position_allowance: 'ค่าตำแหน่ง', shift_id: 'กะ', loc_ids: 'จุดลงเวลา', day_off: 'วันหยุดประจำ (0=อา)', pay_method: 'จ่าย (1=โอน 2=สด)',
   bank: 'ธนาคาร', account_no: 'เลขบัญชี', account_name: 'ชื่อบัญชี', sso: 'ประกันสังคม', sso_mode: 'วิธีคิด สปส.', sso_fixed: 'สปส. คงที่',
-  rent: 'ค่าเช่า', electric: 'ค่าไฟ', start_date: 'วันเริ่มงาน', end_date: 'วันสิ้นสุด', status: 'สถานะ', off_per_period: 'โควตาหยุด/งวด',
+  rent: 'ค่าเช่า', electric: 'ค่าไฟ', start_date: 'วันเริ่มงาน', end_date: 'วันสิ้นสุด', status: 'สถานะ', off_per_period: 'โควตาหยุด/งวด', no_clock: 'ไม่ต้องลงเวลา',
   dept_name: 'แผนก', name: 'ชื่อ', sort: 'ลำดับ', start: 'เข้า', end: 'ออก', break_min: 'พัก (นาที)', flexible: 'ยืดหยุ่น',
   work_hours: 'ชม./วัน', ot_mode: 'วิธีคิด OT', day_rule: 'นับวัน', late_cutoff: 'เข้าไม่เกิน', min_out: 'ออกได้ตั้งแต่', out_optional: 'ไม่ต้องสแกนออก',
   loc_id: 'รหัสจุด', lat: 'ละติจูด', lng: 'ลองจิจูด', radius_m: 'รัศมี (ม.)', active: 'ใช้งาน', date: 'วันที่',
@@ -178,7 +178,7 @@ function fieldOptions(h) {
     wage_type: [['daily', 'รายวัน'], ['monthly', 'รายเดือน']], pay_cycle: [['half', 'ทุก 15 วัน'], ['month', 'รายเดือน']],
     pay_method: [['1', '1 โอน'], ['2', '2 เงินสด']], sso: [['Y', 'หัก'], ['N', 'ไม่หัก']], sso_mode: [['calc', 'คิด 5% อัตโนมัติ'], ['fixed', 'คงที่']],
     status: [['active', 'ทำงาน'], ['inactive', 'ลาออก/พัก']], flexible: [['N', 'ไม่'], ['Y', 'ใช่']], active: [['Y', 'ใช้'], ['N', 'ไม่ใช้']],
-    out_optional: [['', 'ต้องสแกนออก'], ['Y', 'ไม่ต้อง']], ot_mode: [['', 'อัตโนมัติ'], ['end', 'หลังเลิกกะ'], ['hours', 'เกินชั่วโมงทำงาน'], ['none', 'ไม่คิด OT']],
+    out_optional: [['', 'ต้องสแกนออก'], ['Y', 'ไม่ต้อง']], no_clock: [['', 'ตามแผนก/ตำแหน่ง (ค่าตั้ง)'], ['Y', 'ไม่ต้องลงเวลา จ่ายเต็ม'], ['N', 'ต้องลงเวลา']], ot_mode: [['', 'อัตโนมัติ'], ['end', 'หลังเลิกกะ'], ['hours', 'เกินชั่วโมงทำงาน'], ['none', 'ไม่คิด OT']],
     day_rule: [['hours', 'ตามชั่วโมง'], ['present', 'มาแล้วนับ 1 วัน']], day_type: [['normal', 'ปกติ'], ['weekly_off', 'วันหยุดประจำ'], ['holiday', 'วันหยุด']],
     dept_id: L.dept, pos_code: L.pos, type: null,
   };
