@@ -105,7 +105,7 @@
 <script>
 /* ===== ตั้งค่า: ใช้ค่าเดียวกับ index.html ===== */
 const LIFF_ID = '2012921514-7r9e7yzj';
-const API_URL = 'https://script.google.com/macros/s/AKfycbz98ELECzvXeoacrdYKk1oZMiF0L88mrwjKY0LNHi_ZgQPaz_xRIdwAg0r3Wbq60z2b/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbz9LLQQZorqaqCc_BQHymwnPpZaAHFEZ-SjPOOZTXC_e-MMZmolmBPh185Iv6gabx_a6g/exec';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -478,15 +478,21 @@ async function viewPay(pick) {
   };
   if (!cur) { $('#pr').innerHTML = '<p class="mute">สร้างงวดแรกทางซ้าย</p>'; return; }
   const p = periods.find((x) => x.periodId === cur);
-  const actions = (p.status !== 'closed' ? '<button class="btn sm" data-act="calcPeriod">คำนวณ</button>' : '') +
+  const actions = (p.status !== 'closed' ? '<button class="btn sm" data-act="calcPeriod">คำนวณใหม่</button>' : '') +
     (p.status === 'calculated' ? '<button class="btn sm out" data-act="closePeriod">ปิดงวด</button>' : '') +
     (p.status !== 'open' ? '<button class="btn sm sec" data-act="reportPeriod">สร้างชีทรายงาน</button><button class="btn sm sec" data-act="exportTtb">ไฟล์โอน TTB</button><button class="btn sm sec" id="pprint">พิมพ์</button><button class="btn sm sec" id="pcsv">CSV</button>' : '') +
-    (p.status === 'closed' ? '<button class="btn sm" data-act="sendSlips">ส่งสลิป LINE</button>' + (owner ? '<button class="btn sm red" data-act="reopenPeriod">เปิดงวด</button>' : '') : '');
+    (p.status === 'closed' ? '<button class="btn sm" data-act="sendSlips">ส่งสลิป LINE</button>' + (owner ? '<button class="btn sm red" data-act="reopenPeriod">เปิดงวด</button>' : '') : '') +
+    (p.status !== 'closed' ? '<button class="btn sm red" data-act="deletePeriod">ลบงวด</button>' : '');
   $('#pr').innerHTML = '<div class="row"><div><h3>งวด ' + esc(p.periodId) + '</h3><div class="sub" style="margin:0">' + esc(p.start) + ' – ' + esc(p.end) + ' · จ่าย ' + esc(p.payDate) + '</div></div><span class="grow"></span><span class="noprint row">' + actions + '</span></div><div id="pmsg" class="noprint"></div><div id="ptab" style="margin-top:10px"></div>';
   document.querySelectorAll('#pr [data-act]').forEach((b) => b.onclick = async () => {
     const act = b.dataset.act, data = { companyId: CTX.companyId, periodId: p.periodId };
     if (act === 'closePeriod' && !confirm('ปิดงวด ' + p.periodId + '? ระบบจะตัดยอดเงินกู้และล็อกงวด')) return;
     if (act === 'sendSlips' && !confirm('ส่งสลิปทาง LINE ให้พนักงานทุกคนในงวดนี้?')) return;
+    if (act === 'deletePeriod') {
+      if (!confirm('ลบงวด ' + p.periodId + ' พร้อมรายการเงินเดือนและชีทรายงานของงวดนี้?\n(เงินเพิ่ม/เงินหักที่บันทึกไว้ไม่ถูกลบ) ย้อนกลับไม่ได้')) return;
+      try { await api('deletePeriod', data); viewPay(); } catch (e) { msg($('#pmsg'), e.message); }
+      return;
+    }
     if (act === 'reopenPeriod') { data.reason = prompt('เหตุผลที่เปิดงวด'); if (!data.reason) return; }
     if (act === 'exportTtb') {
       const d = prompt('วันที่มีผล (ปปปป-ดด-วว)', p.payDate); if (!d) return; data.effectiveDate = d;
