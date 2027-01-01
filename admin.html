@@ -546,7 +546,7 @@ async function viewPay(pick) {
 async function viewAdj(sub) {
   sub = sub || 'Adjustments';
   if (sub === 'comm') return viewCommission();
-  $('#view').innerHTML = '<div class="card">' + subTabs([['Adjustments', 'เงินเพิ่ม/เงินหักรายงวด'], ['comm', 'บันทึกค่ามือรายวัน'], ['Loans', 'เงินกู้ ค้ำประกัน ซีแอล']], sub) +
+  $('#view').innerHTML = '<div class="card">' + subTabs([['Adjustments', 'เงินเพิ่ม/เงินหักรายงวด'], ['comm', 'บันทึกค่ามือ/ส่วนแบ่งรายวัน'], ['Loans', 'เงินกู้ ค้ำประกัน ซีแอล']], sub) +
     '<div class="sub">' + (sub === 'Adjustments' ? 'ใส่ period_id (เช่น 2026-12-H2) หรือวันที่ในงวด · ประเภท: พิเศษ รายได้อื่น ค่ากะ ดริ้ง = เพิ่ม / เบิก หักอื่น สาย ภาษี ค่าเช่า ค่าไฟ = หัก' : 'ระบบหักงวดละ installment จนกว่า balance จะเป็น 0 (ตัดยอดตอนปิดงวด)') + '</div><div id="t1"></div></div>';
   bindSub(viewAdj);
   await dataTable('t1', sub, { defaults: sub === 'Adjustments' ? { date: today(), created_by: CTX.user.name } : { date: today(), status: 'active', paid: 0, type: 'ยืม' } });
@@ -555,22 +555,28 @@ async function viewAdj(sub) {
 /** บันทึกค่ามือรายวันของพนักงานที่ได้ค่ามืออย่างเดียว (เช่น หมอนวด) */
 async function viewCommission() {
   CTX.cd = CTX.cd || today();
-  const r = await api('adminCommission', { companyId: CTX.companyId, date: CTX.cd });
-  $('#view').innerHTML = '<div class="card">' + subTabs([['Adjustments', 'เงินเพิ่ม/เงินหักรายงวด'], ['comm', 'บันทึกค่ามือรายวัน'], ['Loans', 'เงินกู้ ค้ำประกัน ซีแอล']], 'comm') +
-    '<div class="sub">พนักงานตำแหน่ง ' + esc(r.positions || '-') + ' หรือประเภทค่าจ้าง "ค่ามืออย่างเดียว" ได้เฉพาะค่ามือ (ไม่มีค่าแรง) · ใส่ยอดรวมของวัน แล้วกดบันทึก (บันทึกซ้ำวันเดิม = แก้ยอด)</div>' +
-    '<div class="row noprint" style="margin-bottom:10px"><input type="date" id="cdate" value="' + esc(r.date) + '"><span class="grow"></span><span class="mute" id="csum"></span><button class="btn" id="csave">บันทึกค่ามือ</button></div><div id="cm"></div>' +
-    (r.staff.length ? '<div class="tablewrap"><table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>ตำแหน่ง</th><th>วันนี้</th><th class="n">ค่ามือ (บาท)</th><th>หมายเหตุ (เช่น จำนวนคิว)</th><th class="n">รวมทั้งเดือน</th></tr></thead><tbody>' +
-      r.staff.map((x, i) => '<tr><td>' + esc(x.employeeId) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.pos) + '</td><td>' + (x.present ? '<span class="tag ok">มาทำงาน</span>' : '<span class="tag">ไม่ได้สแกน</span>') + '</td>' +
+  CTX.ct = CTX.ct || 'ค่ามือ';
+  const r = await api('adminCommission', { companyId: CTX.companyId, date: CTX.cd, type: CTX.ct });
+  const word = r.type === 'ดริ้ง' ? 'ส่วนแบ่ง' : 'ค่ามือ';
+  $('#view').innerHTML = '<div class="card">' + subTabs([['Adjustments', 'เงินเพิ่ม/เงินหักรายงวด'], ['comm', 'บันทึกค่ามือ/ส่วนแบ่งรายวัน'], ['Loans', 'เงินกู้ ค้ำประกัน ซีแอล']], 'comm') +
+    '<div class="sub">' + (r.type === 'ดริ้ง' ? 'ส่วนแบ่งรายได้ (ดริ้ง) ของตำแหน่ง ' + esc(r.positions || '-') + ' · ได้เพิ่มจากค่าแรง (ถ้ามี) · คนที่ได้ส่วนแบ่งอย่างเดียวตั้งประเภทค่าจ้างเป็น "ค่ามืออย่างเดียว"'
+      : 'พนักงานตำแหน่ง ' + esc(r.positions || '-') + ' หรือประเภทค่าจ้าง "ค่ามืออย่างเดียว" ได้เฉพาะค่ามือ (ไม่มีค่าแรง)') + ' · บันทึกซ้ำวันเดิม = แก้ยอด</div>' +
+    '<div class="row noprint" style="margin-bottom:10px"><select id="ctype"><option value="ค่ามือ"' + (r.type === 'ค่ามือ' ? ' selected' : '') + '>ค่ามือ (หมอนวด)</option><option value="ดริ้ง"' + (r.type === 'ดริ้ง' ? ' selected' : '') + '>ส่วนแบ่ง/ดริ้ง (PR)</option></select>' +
+      '<input type="date" id="cdate" value="' + esc(r.date) + '"><span class="grow"></span><span class="mute" id="csum"></span><button class="btn" id="csave">บันทึก' + word + '</button></div><div id="cm"></div>' +
+    (r.staff.length ? '<div class="tablewrap"><table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>ตำแหน่ง</th><th>ค่าจ้าง</th><th>วันนี้</th><th class="n">' + word + ' (บาท)</th><th>หมายเหตุ</th><th class="n">รวมทั้งเดือน</th></tr></thead><tbody>' +
+      r.staff.map((x, i) => '<tr><td>' + esc(x.employeeId) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.pos) + '</td><td class="mute">' + esc(x.wage) + '</td><td>' + (x.present ? '<span class="tag ok">มาทำงาน</span>' : '<span class="tag">ไม่ได้สแกน</span>') + '</td>' +
         '<td class="n"><input type="number" min="0" step="1" data-ca="' + i + '" value="' + (x.amount || '') + '" style="width:120px;text-align:right"></td>' +
         '<td><input data-cn="' + i + '" value="' + esc(x.note) + '" style="width:100%"></td><td class="n">' + baht(x.monthTotal) + '</td></tr>').join('') + '</tbody></table></div>'
-      : '<p class="mute">ยังไม่มีพนักงานค่ามือ ตั้งค่า COMMISSION_POSITIONS ในชีทค่าตั้ง (เช่น G) หรือเปลี่ยนประเภทค่าจ้างของพนักงานเป็น "ค่ามืออย่างเดียว"</p>') + '</div>';
+      : '<p class="mute">' + (r.type === 'ดริ้ง' ? 'ไม่พบพนักงานตำแหน่ง ' + esc(r.positions || '-') + ' (แก้ค่า SHARE_POSITIONS ในแท็บตั้งค่า → ค่าตั้ง)'
+        : 'ยังไม่มีพนักงานค่ามือ: ไปที่แท็บตั้งค่า → ค่าตั้ง เพิ่ม COMMISSION_POSITIONS = G หรือเปลี่ยนประเภทค่าจ้างของพนักงานเป็น "ค่ามืออย่างเดียว"') + '</p>') + '</div>';
   bindSub(viewAdj);
   const sum = () => { let t = 0; document.querySelectorAll('[data-ca]').forEach((x) => { t += Number(x.value || 0); }); $('#csum').textContent = 'รวมวันนี้ ' + baht(t) + ' บาท'; };
   document.querySelectorAll('[data-ca]').forEach((x) => x.oninput = sum); sum();
   $('#cdate').onchange = (e) => { CTX.cd = e.target.value; viewCommission(); };
+  $('#ctype').onchange = (e) => { CTX.ct = e.target.value; viewCommission(); };
   $('#csave').onclick = async () => {
     const items = r.staff.map((x, i) => ({ employee_id: x.employeeId, amount: $('[data-ca="' + i + '"]').value, note: $('[data-cn="' + i + '"]').value }));
-    try { const s = await api('adminSaveCommission', { companyId: CTX.companyId, date: $('#cdate').value, items }); msg($('#cm'), 'บันทึกค่ามือ ' + s.saved + ' คน รวม ' + baht(s.total) + ' บาท', true); setTimeout(viewCommission, 900); }
+    try { const s = await api('adminSaveCommission', { companyId: CTX.companyId, date: $('#cdate').value, type: r.type, items }); msg($('#cm'), 'บันทึก' + word + ' ' + s.saved + ' คน รวม ' + baht(s.total) + ' บาท', true); setTimeout(viewCommission, 900); }
     catch (e) { msg($('#cm'), e.message); }
   };
 }
