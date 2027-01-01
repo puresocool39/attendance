@@ -105,7 +105,7 @@
 <script>
 /* ===== ตั้งค่า: ใช้ค่าเดียวกับ index.html ===== */
 const LIFF_ID = '2012921514-7r9e7yzj';
-const API_URL = 'https://script.google.com/macros/s/AKfycbz9LLQQZorqaqCc_BQHymwnPpZaAHFEZ-SjPOOZTXC_e-MMZmolmBPh185Iv6gabx_a6g/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbz98ELECzvXeoacrdYKk1oZMiF0L88mrwjKY0LNHi_ZgQPaz_xRIdwAg0r3Wbq60z2b/exec';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -156,7 +156,7 @@ const LABEL = {
   period_id: 'งวด', amount: 'จำนวนเงิน', created_by: 'บันทึกโดย', year: 'ปี', leave_type: 'ประเภทลา', entitled: 'สิทธิ์', used: 'ใช้ไป',
   key: 'คีย์', value: 'ค่า', work_date: 'วันที่', day_type: 'ประเภทวัน', in_time: 'เข้า', out_time: 'ออก', worked_min: 'นาทีทำงาน',
   late_min: 'สาย (นาที)', day_count: 'วัน', ot_min: 'OT (นาที)', ot_approved_h: 'OT อนุมัติ (ชม.)', paid_leave: 'ลารับค่าจ้าง', short_min: 'ขาด (นาที)',
-  req_id: 'รหัสคำขอ', created_at: 'วันที่ขอ', date_from: 'ตั้งแต่', date_to: 'ถึง', time_in: 'เวลาเข้า', time_out: 'เวลาออก', hours: 'ชม.',
+  edited_by: 'แก้โดย', req_id: 'รหัสคำขอ', created_at: 'วันที่ขอ', date_from: 'ตั้งแต่', date_to: 'ถึง', time_in: 'เวลาเข้า', time_out: 'เวลาออก', hours: 'ชม.',
   detail: 'รายละเอียด', approver: 'ผู้อนุมัติ', decided_at: 'วันที่อนุมัติ', ts: 'เวลา', distance_m: 'ระยะ (ม.)', accuracy: 'GPS ±', result: 'ผล', reason: 'เหตุผล',
   cycle: 'รอบ', start_date_p: 'เริ่ม', pay_date: 'วันจ่าย', manual_adjust: 'ปรับมือ', warnings: 'ต้องตรวจ',
 };
@@ -166,7 +166,7 @@ const NUMERIC = ['daily_rate', 'monthly_salary', 'allowance_per_day', 'position_
   'loan', 'advance', 'cl', 'tax', 'other_deduct', 'carry_in', 'total_deduct', 'manual_adjust', 'net', 'bank_amt', 'cash_amt', 'carry_out'];
 const SHOW = {
   Employees: ['employee_id', 'full_name', 'nickname', 'dept_id', 'pos_code', 'wage_type', 'daily_rate', 'monthly_salary', 'pay_cycle', 'shift_id', 'pay_method', 'phone', 'status'],
-  Attendance: ['work_date', 'employee_id', 'shift_id', 'day_type', 'in_time', 'out_time', 'worked_min', 'late_min', 'day_count', 'ot_min', 'ot_approved_h', 'short_min', 'status', 'note'],
+  Attendance: ['work_date', 'employee_id', 'shift_id', 'day_type', 'in_time', 'out_time', 'worked_min', 'late_min', 'day_count', 'ot_min', 'ot_approved_h', 'short_min', 'status', 'note', 'edited_by'],
   TimeLogs: ['ts', 'employee_id', 'type', 'loc_id', 'distance_m', 'accuracy', 'result', 'reason', 'photo_url'],
   Requests: ['created_at', 'employee_id', 'type', 'leave_type', 'date_from', 'date_to', 'time_in', 'time_out', 'hours', 'amount', 'detail', 'status', 'approver'],
 };
@@ -599,20 +599,55 @@ async function personReport(from, to) {
       tile('OT อนุมัติ (ชม.)', S.otH, 'blue') + tile('OT ที่ขอ (ชม.)', S.otReqH) + tile('ขาด (ชม.)', S.shortH, S.shortH ? 'amber' : '') + tile('ขาดงาน', S.absent, S.absent ? 'red' : '') +
       tile('ลา (รับเงิน)', S.leave + ' (' + S.paidLeave + ')', S.leave ? 'amber' : '') + tile('วันหยุด', S.off) + tile('รอตรวจ', S.check, S.check ? 'amber' : '') + tile('ไม่มีข้อมูล', S.noData, S.noData ? 'amber' : '') +
     '</div>' +
-    '<div class="tablewrap"><table><thead><tr><th>วันที่</th><th>วัน</th><th>กะ</th><th>เข้า–ออก</th><th class="n">ชม.ทำงาน</th><th class="n">สาย (น.)</th><th class="n">OT อนุมัติ</th><th class="n">OT ที่ขอ</th><th class="n">ขาด (น.)</th><th class="n">นับวัน</th><th>สถานะ</th><th>หมายเหตุ</th></tr></thead><tbody>' +
+    '<div class="tablewrap"><table><thead><tr><th>วันที่</th><th>วัน</th><th>กะ</th><th>เข้า–ออก</th><th class="n">ชม.ทำงาน</th><th class="n">สาย (น.)</th><th class="n">OT อนุมัติ</th><th class="n">OT ที่ขอ</th><th class="n">ขาด (น.)</th><th class="n">นับวัน</th><th>สถานะ</th><th>หมายเหตุ</th><th class="noprint"></th></tr></thead><tbody>' +
     r.days.map((x) => '<tr style="' + (x.off ? 'background:#fafafa' : '') + '"><td>' + esc(x.date) + '</td><td>' + esc(x.weekday) + '</td><td>' + esc(x.shift) + '</td><td>' +
       (x.rounds.length ? x.rounds.map((o) => esc(o.in || '?') + '–' + esc(o.out || '…')).join('<br>') : '<span class="mute">' + esc(x.off) + '</span>') + '</td>' +
       '<td class="n">' + (x.workedH || '') + '</td><td class="n">' + (x.lateMin || '') + '</td><td class="n">' + (x.otH || '') + '</td><td class="n">' + (x.otReqH || '') + '</td><td class="n">' + (x.shortMin || '') + '</td><td class="n">' + (x.dayCount || '') + '</td>' +
-      '<td>' + (x.status ? tag(x.status) : '') + '</td><td style="white-space:normal;max-width:260px" class="mute">' + esc(x.note) + '</td></tr>').join('') +
-    '</tbody><tfoot><tr><td colspan="4">รวม</td><td class="n">' + S.workedH + '</td><td class="n">' + S.lateMin + '</td><td class="n">' + S.otH + '</td><td class="n">' + S.otReqH + '</td><td class="n">' + Math.round(S.shortH * 60) + '</td><td class="n">' + S.workDays + '</td><td colspan="2"></td></tr></tfoot></table></div>' +
+      '<td>' + (x.status ? tag(x.status) : '') + '</td><td style="white-space:normal;max-width:260px" class="mute">' + esc(x.note) +
+      (x.editedBy ? '<div style="font-size:12px">✎ แก้โดย ' + esc(x.editedBy) + '</div>' : '') + '</td>' +
+      '<td class="noprint"><button class="btn sm ' + (x.rowNum ? 'sec' : '') + '" data-ed="' + esc(x.date) + '">' + (x.rowNum ? 'แก้ไข' : 'ลงเวลา') + '</button></td></tr>').join('') +
+    '</tbody><tfoot><tr><td colspan="4">รวม</td><td class="n">' + S.workedH + '</td><td class="n">' + S.lateMin + '</td><td class="n">' + S.otH + '</td><td class="n">' + S.otReqH + '</td><td class="n">' + Math.round(S.shortH * 60) + '</td><td class="n">' + S.workDays + '</td><td colspan="3"></td></tr></tfoot></table></div>' +
     (r.requests.length ? '<h3 style="margin-top:18px">คำขอในช่วงนี้</h3><div class="tablewrap"><table><thead><tr><th>คำขอ</th><th>วันที่</th><th>รายละเอียด</th><th>สถานะ</th></tr></thead><tbody>' +
       r.requests.map((q) => '<tr><td>' + esc(q.type + (q.leaveType ? ' ' + q.leaveType : '')) + '</td><td>' + esc(q.from) + (q.to !== q.from ? ' – ' + esc(q.to) : '') + '</td><td style="white-space:normal">' + esc(q.detail) + '</td><td>' +
         '<span class="tag ' + ({ approved: 'ok', rejected: 'late', pending: 'warn' }[q.status] || '') + '">' + esc({ approved: 'อนุมัติ', rejected: 'ไม่อนุมัติ', pending: 'รออนุมัติ' }[q.status] || q.status) + '</span></td></tr>').join('') + '</tbody></table></div>' : '');
+  document.querySelectorAll('#t1 [data-ed]').forEach((b) => b.onclick = () => attEdit(r.days.find((x) => x.date === b.dataset.ed), E, () => personReport(from, to)));
   $('#pp').onclick = () => window.print();
   $('#pc').onclick = () => {
     const rows = r.days.map((x) => ({ date: x.date, weekday: x.weekday, shift: x.shift, rounds: x.rounds.map((o) => (o.in || '?') + '-' + (o.out || '')).join(' / '), workedH: x.workedH, lateMin: x.lateMin, otH: x.otH, otReqH: x.otReqH, shortMin: x.shortMin, dayCount: x.dayCount, status: x.status, note: x.note }));
     Object.assign(LABEL, { weekday: 'วัน', shift: 'กะ', rounds: 'เข้า-ออก', workedH: 'ชม.ทำงาน', lateMin: 'สาย (นาที)', otH: 'OT อนุมัติ', otReqH: 'OT ที่ขอ', shortMin: 'ขาด (นาที)', dayCount: 'นับวัน' });
     downloadCSV('report_' + E.employeeId + '_' + r.from + '_' + r.to + '.csv', Object.keys(rows[0] || { date: '' }), rows);
+  };
+}
+
+/** ลงเวลา/แก้เวลาของพนักงาน 1 วัน จากหน้าผู้ดูแล (บันทึกชื่อผู้แก้ไว้ในช่อง edited_by) */
+function attEdit(x, E, after) {
+  const multi = x.rounds.length > 1;
+  const stOpts = [['', 'คำนวณจากเวลาเข้า–ออก'], ['ลาป่วย', 'ลาป่วย'], ['ลากิจ', 'ลากิจ'], ['ลาEX', 'ลา EX'], ['XT', 'XT'], ['ขาด', 'ขาด']];
+  const cur = /^(ลา|XT|ขาด)/.test(x.status) ? x.status : '';
+  const shiftOpts = [['', '(อัตโนมัติตามเวลาเข้า)']].concat(CTX.lookups.shift || []);
+  $('#mbox').innerHTML = '<div class="row"><h3 style="margin:0">' + (x.rowNum ? 'แก้ไขเวลา' : 'ลงเวลาแทน') + ' · ' + esc(E.employeeId + ' ' + (E.fullName || E.name)) + '</h3><span class="grow"></span><button class="btn sm sec" id="mx">ปิด</button></div>' +
+    '<p class="mute">วันที่ ' + esc(x.date) + ' (' + esc(x.weekday) + ')' + (x.off ? ' · ' + esc(x.off) : '') + ' · ผู้แก้ไข: <b>' + esc(CTX.user.name) + '</b> (ระบบบันทึกชื่อและเวลาไว้)</p>' +
+    (multi ? '<div class="msg err">วันนี้มี ' + x.rounds.length + ' รอบ (' + x.rounds.map((o) => esc(o.in) + '–' + esc(o.out || '…')).join(', ') + ') ถ้าบันทึก จะเหลือรอบเดียวตามเวลาที่ใส่</div>' : '') +
+    '<div class="form" style="margin-top:12px">' +
+      '<div><label>เวลาเข้า</label><input type="time" id="ein" value="' + esc(x.inHM) + '"></div>' +
+      '<div><label>เวลาออก (ถ้าออกหลังเที่ยงคืน ใส่เวลาได้เลย ระบบนับเป็นวันถัดไป)</label><input type="time" id="eout" value="' + esc(x.outHM) + '"></div>' +
+      '<div><label>สถานะ</label><select id="est">' + stOpts.map((o) => '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></div>' +
+      '<div><label>กะ</label><select id="esh">' + shiftOpts.map((o) => '<option value="' + esc(o[0]) + '"' + (o[0] === x.shiftId ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></div>' +
+      '<div><label>OT อนุมัติ (ชม.)</label><input type="number" step="0.5" min="0" id="eot" value="' + esc(x.otH || '') + '"></div>' +
+      '<div class="full"><label>เหตุผลที่แก้ไข (ต้องระบุ)</label><input id="enote" value="' + esc(x.note) + '" placeholder="เช่น ลืมสแกนออก / สแกนไม่ได้ / หัวหน้ายืนยัน"></div>' +
+    '</div><div id="mm"></div><div class="row" style="margin-top:16px"><button class="btn" id="ms">บันทึก</button></div>';
+  $('#modal').classList.remove('hidden');
+  const close = () => $('#modal').classList.add('hidden');
+  $('#mx').onclick = close;
+  $('#ms').onclick = async () => {
+    const st = $('#est').value, tin = $('#ein').value, tout = $('#eout').value, note = $('#enote').value.trim();
+    if (!note) return msg($('#mm'), 'กรุณาระบุเหตุผลที่แก้ไข');
+    if (!st && !tin) return msg($('#mm'), 'ใส่เวลาเข้า หรือเลือกสถานะลา/ขาด');
+    const row = { _row: x.rowNum || '', employee_id: E.employeeId, work_date: x.date, in_time: st ? '' : tin, out_time: st ? '' : tout,
+      status: st, shift_id: $('#esh').value, ot_approved_h: $('#eot').value, note };
+    if (x.rowNum) row._key = x.key;
+    try { await api('adminSave', { companyId: CTX.companyId, sheet: 'Attendance', row }); close(); if (after) after(); }
+    catch (e) { msg($('#mm'), e.message); }
   };
 }
 
