@@ -600,14 +600,23 @@ async function viewAtt(sub) {
   if (sub === 'log') return dataTable('t1', 'TimeLogs', { query: { from, to } });
   const r = await api('adminAttendanceReport', { companyId: CTX.companyId, from, to });
   const H = [['employeeId', 'รหัส'], ['name', 'ชื่อ'], ['dept', 'แผนก'], ['days', 'วันทำงาน'], ['late', 'สาย (ครั้ง)'], ['lateMin', 'สาย (นาที)'], ['otH', 'OT อนุมัติ'], ['otReqH', 'OT ที่ขอ'], ['shortH', 'ขาด (ชม.)'], ['absent', 'ขาดงาน'], ['leave', 'ลา'], ['paidLeave', 'ลารับเงิน'], ['check', 'รอตรวจ']];
-  $('#t1').innerHTML = '<div class="row noprint" style="margin-bottom:10px"><span class="mute">' + r.rows.length + ' คน · ' + esc(r.from) + ' ถึง ' + esc(r.to) + '</span><span class="grow"></span><button class="btn sm sec" id="sp">พิมพ์</button><button class="btn sm sec" id="sc">CSV</button></div>' +
+  $('#t1').innerHTML = '<div class="row noprint" style="margin-bottom:10px"><span class="mute">' + r.rows.length + ' คน · ' + esc(r.from) + ' ถึง ' + esc(r.to) + '</span><span class="grow"></span><button class="btn sm" id="sot">อนุมัติ OT ที่ขอทั้งหมด</button><button class="btn sm sec" id="sp">พิมพ์</button><button class="btn sm sec" id="sc">CSV</button></div>' +
     '<div class="tablewrap"><table><thead><tr>' + H.map((h, i) => '<th class="' + (i > 2 ? 'n' : '') + '">' + h[1] + '</th>').join('') + '</tr></thead><tbody>' +
     r.rows.map((x) => '<tr data-p="' + esc(x.employeeId) + '" title="ดูรายงานรายบุคคล">' + H.map((h, i) => '<td class="' + (i > 2 ? 'n' : '') + '">' + (h[0] === 'check' && x.check ? '<span class="tag warn">' + x.check + '</span>' : h[0] === 'absent' && x.absent ? '<span class="tag late">' + x.absent + '</span>' : esc(x[h[0]] || (i > 2 ? '' : ''))) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
   document.querySelectorAll('#t1 tr[data-p]').forEach((tr) => tr.onclick = () => { CTX.personId = tr.dataset.p; viewAtt('person'); });
+  $('#sot').onclick = () => approveOt(r.from, r.to, '', () => viewAtt('sum'));
   $('#sp').onclick = () => window.print();
   $('#sc').onclick = () => { const a = document.createElement('a'); const q = (v) => '"' + String(v).replace(/"/g, '""') + '"';
     a.href = URL.createObjectURL(new Blob(['\ufeff' + [H.map((h) => q(h[1])).join(',')].concat(r.rows.map((x) => H.map((h) => q(x[h[0]])).join(','))).join('\r\n')], { type: 'text/csv' }));
     a.download = 'attendance_' + r.from + '_' + r.to + '.csv'; a.click(); };
+}
+
+/** อนุมัติ OT ที่ขอทั้งหมดในช่วงวันที่ (ทั้งบริษัท หรือรายคน) */
+async function approveOt(from, to, employeeId, done) {
+  if (!confirm('อนุมัติ OT ที่ขอทั้งหมด ' + (employeeId ? 'ของ ' + employeeId + ' ' : 'ทุกคน ') + 'ช่วง ' + from + ' ถึง ' + to + ' ?\nหลังอนุมัติให้กด คำนวณใหม่ ที่งวดเงินเดือน')) return;
+  const r = await api('adminApproveOt', { companyId: CTX.companyId, from, to, employeeId });
+  alert('อนุมัติ OT ' + r.rows + ' วัน รวม ' + r.hours + ' ชม.');
+  done();
 }
 
 /* ===== รายงานรายบุคคล ===== */
@@ -623,7 +632,7 @@ async function personReport(from, to) {
       '<div class="mute">' + esc(r.company) + ' · แผนก ' + esc(E.dept) + (E.position ? ' · ตำแหน่ง ' + esc(E.position) : '') + ' · ' + (E.wageType === 'monthly' ? 'รายเดือน' : 'รายวัน') +
       (E.shift ? ' · กะ ' + esc(E.shift) : '') + (E.startDate ? ' · เริ่มงาน ' + esc(E.startDate) : '') + '</div>' +
       '<div class="mute">ช่วงวันที่ ' + esc(r.from) + ' ถึง ' + esc(r.to) + '</div></div><span class="grow"></span>' +
-      '<span class="noprint row"><button class="btn sm sec" id="pp">พิมพ์</button><button class="btn sm sec" id="pc">CSV</button></span></div>' +
+      '<span class="noprint row">' + (S.otReqH > S.otH ? '<button class="btn sm" id="pot">อนุมัติ OT ที่ขอ</button>' : '') + '<button class="btn sm sec" id="pp">พิมพ์</button><button class="btn sm sec" id="pc">CSV</button></span></div>' +
     '<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(105px,1fr));margin:14px 0">' +
       tile('วันทำงาน', S.workDays, 'green') + tile('มาทำงาน (วัน)', S.present) + tile('ชั่วโมงทำงาน', S.workedH) + tile('สาย ครั้ง (นาที)', S.late + ' (' + S.lateMin + ')', S.late ? 'red' : '') +
       tile('OT อนุมัติ (ชม.)', S.otH, 'blue') + tile('OT ที่ขอ (ชม.)', S.otReqH) + tile('ขาด (ชม.)', S.shortH, S.shortH ? 'amber' : '') + tile('ขาดงาน', S.absent, S.absent ? 'red' : '') +
@@ -641,6 +650,7 @@ async function personReport(from, to) {
       r.requests.map((q) => '<tr><td>' + esc(q.type + (q.leaveType ? ' ' + q.leaveType : '')) + '</td><td>' + esc(q.from) + (q.to !== q.from ? ' – ' + esc(q.to) : '') + '</td><td style="white-space:normal">' + esc(q.detail) + '</td><td>' +
         '<span class="tag ' + ({ approved: 'ok', rejected: 'late', pending: 'warn' }[q.status] || '') + '">' + esc({ approved: 'อนุมัติ', rejected: 'ไม่อนุมัติ', pending: 'รออนุมัติ' }[q.status] || q.status) + '</span></td></tr>').join('') + '</tbody></table></div>' : '');
   document.querySelectorAll('#t1 [data-ed]').forEach((b) => b.onclick = () => attEdit(r.days.find((x) => x.date === b.dataset.ed), E, () => personReport(from, to)));
+  if ($('#pot')) $('#pot').onclick = () => approveOt(from, to, E.employeeId, () => personReport(from, to));
   $('#pp').onclick = () => window.print();
   $('#pc').onclick = () => {
     const rows = r.days.map((x) => ({ date: x.date, weekday: x.weekday, shift: x.shift, rounds: x.rounds.map((o) => (o.in || '?') + '-' + (o.out || '')).join(' / '), workedH: x.workedH, lateMin: x.lateMin, otH: x.otH, otReqH: x.otReqH, shortMin: x.shortMin, dayCount: x.dayCount, status: x.status, note: x.note }));
