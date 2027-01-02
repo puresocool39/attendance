@@ -716,7 +716,7 @@ async function viewAdmin(sub) {
   sub = sub || 'Departments';
   const S = [['Departments', 'แผนก'], ['Positions', 'ตำแหน่ง'], ['Shifts', 'กะทำงาน'], ['Locations', 'จุดลงเวลา'], ['Holidays', 'วันหยุด'], ['LeaveBalance', 'สิทธิ์วันลา'], ['Settings', 'ค่าตั้ง']];
   const help = {
-    Shifts: 'end ว่าง = ถึงปิดร้าน · work_hours ใช้กับ ot_mode = hours · day_rule present = มาแล้วนับ 1 วัน',
+    Shifts: 'end ว่าง = ถึงปิดร้าน · work_hours ใช้กับ ot_mode = hours · day_rule present = มาแล้วนับ 1 วัน · late_cutoff = ต้องสแกนเข้าก่อนเวลานี้ถึงได้ค่าแรง (เช่น HOST 20:40 ว่าง = เวลาไหนก็ได้)',
     Locations: 'เปิด Google Maps กดค้างที่จุด แล้วคัดลอกตัวเลข ละติจูด, ลองจิจูด',
     Holidays: 'วันหยุดประเพณีของบริษัท', Settings: 'แก้เฉพาะช่อง "ค่า" · ความหมายอยู่ในช่อง note',
   };
